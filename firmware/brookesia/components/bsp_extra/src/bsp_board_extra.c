@@ -426,7 +426,7 @@ esp_err_t bsp_extra_player_init(void)
         .mute_fn = audio_mute_function,
         .write_fn = bsp_extra_i2s_write,
         .clk_set_fn = bsp_extra_codec_set_fs,
-        .priority = 5,
+        .priority = 7,
         .coreID = 0,
         .force_stereo = true,
     };
