@@ -68,7 +68,7 @@ static void next_click_event_cb(lv_event_t * e);
 static void timer_cb(lv_timer_t * t);
 static void track_load(uint32_t id);
 static void stop_start_anim(lv_timer_t * t);
-static void spectrum_end_cb(lv_anim_t * a);
+static void playback_timer_cb(lv_timer_t * t);
 static void album_fade_anim_cb(void * var, int32_t v);
 static int32_t get_cos(int32_t deg, int32_t a);
 static int32_t get_sin(int32_t deg, int32_t a);
@@ -92,6 +92,7 @@ static uint32_t bar_rot = 0;
 static uint32_t time_act;
 static lv_timer_t  * stop_start_anim_timer;
 static lv_timer_t  * sec_counter_timer;
+static lv_timer_t  * playback_timer;
 static const lv_font_t * font_small;
 static const lv_font_t * font_large;
 static uint32_t track_id;
@@ -105,7 +106,36 @@ static const uint16_t rnd_array[30] = {994, 285, 553, 11, 792, 707, 966, 641, 85
 
 static file_iterator_instance_t *file_iterator;
 static bool pause = false;
-static bool pause_exit = false;
+/* The audio worker publishes a result only for the active request.
+ * LVGL consumes it and changes the UI on its own task. */
+static portMUX_TYPE playback_mux = portMUX_INITIALIZER_UNLOCKED;
+static uint32_t next_playback_id;
+typedef struct {
+    uint32_t id;
+    bool finished;
+    bool completed;
+} playback_result_t;
+
+static playback_result_t active_playback;
+static playback_result_t starting_playback;
+
+static void clear_playback(void)
+{
+    portENTER_CRITICAL(&playback_mux);
+    active_playback = (playback_result_t){0};
+    portEXIT_CRITICAL(&playback_mux);
+}
+
+static void playback_finished_cb(uint32_t id, bool completed)
+{
+    portENTER_CRITICAL(&playback_mux);
+    playback_result_t * result = id == starting_playback.id ? &starting_playback : &active_playback;
+    if (id && result->id == id && !result->finished) {
+        result->finished = true;
+        result->completed = completed;
+    }
+    portEXIT_CRITICAL(&playback_mux);
+}
 
 /**********************
  *      MACROS
@@ -137,7 +167,7 @@ lv_obj_t * lv_demo_music_main_create(lv_obj_t * parent, file_iterator_instance_t
 {
     file_iterator = iterator;
     pause = false;
-    pause_exit = false;
+    clear_playback();
     playing = false;
     spectrum_i = 0;
     spectrum_i_pause = 0;
@@ -360,6 +390,11 @@ lv_obj_t * lv_demo_music_main_create(lv_obj_t * parent, file_iterator_instance_t
 
 void lv_demo_music_main_close(void)
 {
+    clear_playback();
+    if (playback_timer) {
+        lv_timer_del(playback_timer);
+        playback_timer = NULL;
+    }
     if(stop_start_anim_timer) {
         lv_timer_del(stop_start_anim_timer);
         stop_start_anim_timer = NULL;
@@ -396,59 +431,36 @@ void lv_demo_music_album_next(bool next)
         lv_demo_music_play(id);
     }
     else {
+        if (id != track_id && pause) {
+            if (audio_player_stop() != ESP_OK) return;
+            clear_playback();
+            pause = false;
+        }
         track_load(id);
     }
 }
 
-void lv_demo_music_play(uint32_t id)
+static void stop_playing_animation(void)
 {
-    if(id >= lv_demo_music_get_track_count()) {
-        return;
-    }
-
-    track_load(id);
-
-    lv_demo_music_resume();
+    playing = false;
+    lv_anim_delete(spectrum_obj, spectrum_anim_cb);
+    spectrum_i = 0;
+    lv_obj_invalidate(spectrum_obj);
+    lv_image_set_scale(album_image_obj, LV_SCALE_NONE);
+    if(sec_counter_timer) lv_timer_pause(sec_counter_timer);
+    lv_obj_remove_state(play_obj, LV_STATE_CHECKED);
 }
 
-void lv_demo_music_resume(void)
+static void start_playing_animation(void)
 {
-    if(track_id >= lv_demo_music_get_track_count() || spectrum_len == 0) {
-        return;
-    }
-
-    esp_err_t ret;
-    if (!pause_exit && pause && bsp_extra_player_is_playing_by_index(file_iterator, track_id)) {
-        LV_LOG_USER("Resume music");
-        ret = audio_player_resume();
-    }
-    else {
-        pause_exit = false;
-        LV_LOG_USER("Music is not playing. Start playing.");
-        ret = bsp_extra_player_play_index(file_iterator, track_id);
-    }
-
-    if(ret != ESP_OK) {
-        ESP_LOGE("MusicPlayer", "Failed to start track %" LV_PRIu32 ": %s",
-                 track_id, esp_err_to_name(ret));
-        lv_demo_music_pause();
-        pause = false;
-        spectrum_i_pause = 0;
-        time_act = 0;
-        lv_slider_set_value(slider_obj, 0, LV_ANIM_OFF);
-        lv_label_set_text(time_obj, "0:00");
-        return;
-    }
-
     spectrum_i = spectrum_i_pause;
     lv_anim_t a;
     lv_anim_init(&a);
-    lv_anim_set_values(&a, spectrum_i, spectrum_len - 1);
+    lv_anim_set_values(&a, 0, spectrum_len - 1);
     lv_anim_set_exec_cb(&a, spectrum_anim_cb);
     lv_anim_set_var(&a, spectrum_obj);
-    lv_anim_set_duration(&a, ((spectrum_len - spectrum_i) * 1000) / 30);
-    lv_anim_set_playback_duration(&a, 0);
-    lv_anim_set_completed_cb(&a, spectrum_end_cb);
+    lv_anim_set_duration(&a, (spectrum_len * 1000) / 30);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
     lv_anim_start(&a);
 
     if(sec_counter_timer) lv_timer_resume(sec_counter_timer);
@@ -459,28 +471,68 @@ void lv_demo_music_resume(void)
     pause = false;
 }
 
+void lv_demo_music_play(uint32_t id)
+{
+    if (id >= lv_demo_music_get_track_count()) return;
+
+    if (id == track_id && pause) {
+        lv_demo_music_resume();
+        return;
+    }
+
+    if (!playback_timer) {
+        playback_timer = lv_timer_create(playback_timer_cb, 30, NULL);
+        if (!playback_timer) return;
+    }
+
+    if (++next_playback_id == 0) ++next_playback_id;
+    portENTER_CRITICAL(&playback_mux);
+    starting_playback = (playback_result_t){ .id = next_playback_id };
+    portEXIT_CRITICAL(&playback_mux);
+
+    const esp_err_t ret = bsp_extra_player_play_index_with_completion(file_iterator, id,
+                                                                       next_playback_id, playback_finished_cb);
+    portENTER_CRITICAL(&playback_mux);
+    if (ret == ESP_OK) active_playback = starting_playback;
+    starting_playback = (playback_result_t){0};
+    portEXIT_CRITICAL(&playback_mux);
+    if (ret != ESP_OK) {
+        ESP_LOGE("MusicPlayer", "Failed to start track %" LV_PRIu32 ": %s", id, esp_err_to_name(ret));
+        return;
+    }
+
+    track_load(id);
+    start_playing_animation();
+}
+
+void lv_demo_music_resume(void)
+{
+    if (!pause) {
+        lv_demo_music_play(track_id);
+    }
+    else if (audio_player_resume() == ESP_OK) {
+        start_playing_animation();
+    }
+}
+
 void lv_demo_music_pause(void)
 {
     if(!playing || lv_demo_music_get_track_count() == 0) {
         return;
     }
 
-    playing = false;
+    if (audio_player_pause() != ESP_OK) return;
+
     pause = true;
     spectrum_i_pause = spectrum_i;
-    spectrum_i = 0;
-    lv_anim_delete(spectrum_obj, spectrum_anim_cb);
-    lv_obj_invalidate(spectrum_obj);
-    lv_image_set_scale(album_image_obj, LV_SCALE_NONE);
-    if(sec_counter_timer) lv_timer_pause(sec_counter_timer);
-    lv_obj_remove_state(play_obj, LV_STATE_CHECKED);
-
-    audio_player_pause();
+    stop_playing_animation();
 }
 
 void lv_demo_music_exit_pause(void)
 {
-    pause_exit = true;
+    clear_playback();
+    pause = false;
+    if (playing) stop_playing_animation();
 }
 
 /**********************
@@ -841,6 +893,7 @@ static void track_load(uint32_t id)
     }
 
     spectrum_i = 0;
+    spectrum_lane_ofs_start = 0;
     time_act = 0;
     spectrum_i_pause = 0;
     lv_slider_set_value(slider_obj, 0, LV_ANIM_OFF);
@@ -1077,14 +1130,16 @@ static void spectrum_anim_cb(void * a, int32_t v)
         return;
     }
 
-    spectrum_i = v;
+    const uint32_t next = (v + spectrum_i_pause) % spectrum_len;
+    if (next < spectrum_i) spectrum_lane_ofs_start = 0;
+    spectrum_i = next;
     lv_obj_invalidate(obj);
 
     static uint32_t bass_cnt = 0;
     static int32_t last_bass = -1000;
     static int32_t dir = 1;
     if(spectrum[spectrum_i][0] > 12) {
-        if(spectrum_i - last_bass > 5) {
+        if((int32_t)spectrum_i < last_bass || (int32_t)spectrum_i - last_bass > 5) {
             bass_cnt++;
             last_bass = spectrum_i;
             if(bass_cnt >= 2) {
@@ -1160,6 +1215,10 @@ static void play_event_click_cb(lv_event_t * e)
     else {
         lv_demo_music_pause();
     }
+
+    /* LVGL toggles CHECKABLE before sending the click, even if audio rejects it. */
+    if (playing) lv_obj_add_state(obj, LV_STATE_CHECKED);
+    else lv_obj_remove_state(obj, LV_STATE_CHECKED);
 }
 
 static void prev_click_event_cb(lv_event_t * e)
@@ -1184,10 +1243,34 @@ static void timer_cb(lv_timer_t * t)
     lv_slider_set_value(slider_obj, time_act, LV_ANIM_ON);
 }
 
-static void spectrum_end_cb(lv_anim_t * a)
+static void playback_timer_cb(lv_timer_t * t)
 {
-    LV_UNUSED(a);
-    lv_demo_music_album_next(true);
+    LV_UNUSED(t);
+
+    portENTER_CRITICAL(&playback_mux);
+    const bool completed = active_playback.completed;
+    const bool finished = active_playback.finished && (!completed || playing);
+    if (finished) active_playback = (playback_result_t){0};
+    portEXIT_CRITICAL(&playback_mux);
+
+    if (!finished) return;
+    if (completed) {
+        lv_demo_music_album_next(true);
+
+        /* If opening the next file failed, no replacement is playing. */
+        portENTER_CRITICAL(&playback_mux);
+        const bool started = active_playback.id != 0;
+        portEXIT_CRITICAL(&playback_mux);
+        if (!started) {
+            stop_playing_animation();
+            track_load(track_id);
+        }
+    }
+    else {
+        pause = false;
+        stop_playing_animation();
+        track_load(track_id);
+    }
 }
 
 static void stop_start_anim(lv_timer_t * t)
