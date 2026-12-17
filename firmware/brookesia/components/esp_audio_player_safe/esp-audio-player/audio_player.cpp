@@ -58,6 +58,8 @@ typedef struct {
 
     // valid if type == AUDIO_PLAYER_EVENT_TYPE_PLAY
     FILE* fp;
+    uint32_t playback_id;
+    audio_player_finished_cb_t finished_cb;
 } audio_player_event_t;
 
 typedef enum {
@@ -106,6 +108,18 @@ typedef struct audio_instance {
 static audio_instance_t *g_instance = NULL;  // when non-null, in legacy non-mixer mode
 static portMUX_TYPE g_legacy_lifecycle_mux = portMUX_INITIALIZER_UNLOCKED;
 static bool g_legacy_lifecycle_busy = false;
+
+static portMUX_TYPE progress_mux = portMUX_INITIALIZER_UNLOCKED;
+static uint32_t progress_id;
+static audio_player_progress_t playback_progress;
+
+static void publish_progress(uint32_t id, uint64_t elapsed_us, uint64_t duration_us)
+{
+    portENTER_CRITICAL(&progress_mux);
+    progress_id = id;
+    playback_progress = {elapsed_us, duration_us};
+    portEXIT_CRITICAL(&progress_mux);
+}
 
 audio_player_state_t audio_instance_get_state(audio_instance_handle_t h) {
     audio_instance_t *i = static_cast<audio_instance_t *>(h);
@@ -242,12 +256,36 @@ static esp_err_t mono_to_stereo(uint32_t output_bits_per_sample, decode_data &ad
     return ESP_OK;
 }
 
-static esp_err_t aplay_file(audio_instance_t *i, FILE *fp) {
+#if defined(CONFIG_AUDIO_PLAYER_ENABLE_WAV)
+static uint64_t wav_duration_us(FILE *fp, const wav_instance &wav)
+{
+    const wav_header_t &header = wav.header;
+    const unsigned frame_bytes = (header.BitsPerSample / BITS_PER_BYTE) * header.NumChannels;
+    if (header.AudioFormat != 1 || header.SampleRate <= 0 ||
+        !frame_bytes || wav.bytes_remaining % frame_bytes) return 0;
+
+    struct stat file_stat;
+    const long offset = ftell(fp);
+    if (offset < 0 || fstat(fileno(fp), &file_stat) != 0 || file_stat.st_size < offset ||
+        wav.bytes_remaining > (uint64_t)(file_stat.st_size - offset)) return 0;
+
+    return (uint64_t)(wav.bytes_remaining / frame_bytes) * 1000000 / header.SampleRate;
+}
+#endif
+
+static esp_err_t aplay_file(audio_instance_t *i, FILE *fp, bool report_completion,
+                           uint32_t playback_id, bool *completed, bool *interrupted) {
     LOGI_1("start to decode");
 
     esp_err_t ret = ESP_OK;
-    audio_player_event_t audio_event = { .type = AUDIO_PLAYER_REQUEST_NONE, .fp = NULL };
+    audio_player_event_t audio_event = { .type = AUDIO_PLAYER_REQUEST_NONE, .fp = NULL, .playback_id = 0, .finished_cb = NULL };
 
+    bool wrote_audio = false;
+    uint64_t duration_us = 0;
+    uint64_t elapsed_us = 0;
+    uint64_t segment_start_us = 0;
+    uint64_t segment_frames = 0;
+    int segment_rate = 0;
     FILE_TYPE file_type = FILE_TYPE_UNKNOWN;
 
 #if defined(CONFIG_AUDIO_PLAYER_ENABLE_MP3)
@@ -259,6 +297,7 @@ static esp_err_t aplay_file(audio_instance_t *i, FILE *fp) {
         i->mp3_data.bytes_in_data_buf = 0;
         i->mp3_data.read_ptr = i->mp3_data.data_buf;
         i->mp3_data.eof_reached = false;
+        i->mp3_data.first_frame = true;
     }
 #endif
 
@@ -269,6 +308,7 @@ static esp_err_t aplay_file(audio_instance_t *i, FILE *fp) {
     {
         if(is_wav(fp, &i->wav_data)) {
             file_type = FILE_TYPE_WAV;
+            if (playback_id) duration_us = wav_duration_us(fp, i->wav_data);
             LOGI_1("file is wav");
         }
     }
@@ -278,7 +318,7 @@ static esp_err_t aplay_file(audio_instance_t *i, FILE *fp) {
     if(file_type == FILE_TYPE_UNKNOWN) {
         ESP_LOGE(TAG, "unknown file type, cleaning up");
         dispatch_callback(i, AUDIO_PLAYER_CALLBACK_EVENT_UNKNOWN_FILE_TYPE);
-        goto clean_up;
+        return ESP_ERR_NOT_SUPPORTED;
     }
 
     do {
@@ -321,7 +361,7 @@ static esp_err_t aplay_file(audio_instance_t *i, FILE *fp) {
             if ((AUDIO_PLAYER_REQUEST_STOP == audio_event.type) ||
                 (AUDIO_PLAYER_REQUEST_PLAY == audio_event.type) ||
                 (AUDIO_PLAYER_REQUEST_SHUTDOWN_THREAD == audio_event.type)) {
-                ret = ESP_OK;
+                *interrupted = true;
                 goto clean_up;
             } else {
                 // receive to discard the event, this event has no
@@ -338,7 +378,8 @@ static esp_err_t aplay_file(audio_instance_t *i, FILE *fp) {
         switch(file_type) {
 #if defined(CONFIG_AUDIO_PLAYER_ENABLE_MP3)
             case FILE_TYPE_MP3:
-                decode_status = decode_mp3(i->mp3_decoder, fp, &i->output, &i->mp3_data);
+                decode_status = decode_mp3(i->mp3_decoder, fp, &i->output, &i->mp3_data,
+                                           playback_id ? &duration_us : nullptr);
                 break;
 #endif
 #if defined(CONFIG_AUDIO_PLAYER_ENABLE_WAV)
@@ -354,6 +395,8 @@ static esp_err_t aplay_file(audio_instance_t *i, FILE *fp) {
         // break out and exit if we aren't supposed to continue decoding
         if(decode_status == DECODE_STATUS_CONTINUE)
         {
+            if (i->output.frame_count == 0) continue;
+
             // if mono and force_stereo set, convert to stereo as es8311 requires stereo input
             // even though it is mono output
             if(i->output.fmt.channels == 1 && i->config.force_stereo) {
@@ -377,6 +420,7 @@ static esp_err_t aplay_file(audio_instance_t *i, FILE *fp) {
                 ret = i->config.clk_set_fn(i->i2s_format.sample_rate,
                             i->i2s_format.bits_per_sample,
                             channel_setting);
+                if (ret != ESP_OK) i->i2s_format = {};
                 ESP_GOTO_ON_ERROR(ret, clean_up, TAG, "i2s_set_clk");
             }
 
@@ -396,18 +440,33 @@ static esp_err_t aplay_file(audio_instance_t *i, FILE *fp) {
 
             // NOTE: to aid transition in api, using write_fn2 based on write_ctx assignment
             if (i->config.write_ctx)
-                i->config.write_fn2(i->output.samples, bytes_to_write, &bytes_written, portMAX_DELAY, i->config.write_ctx);
+                ret = i->config.write_fn2(i->output.samples, bytes_to_write, &bytes_written, portMAX_DELAY, i->config.write_ctx);
             else
-                i->config.write_fn(i->output.samples, bytes_to_write, &bytes_written, portMAX_DELAY);
+                ret = i->config.write_fn(i->output.samples, bytes_to_write, &bytes_written, portMAX_DELAY);
 
             if(bytes_to_write != bytes_written) {
                 ESP_LOGE(TAG, "to write %d != written %d", bytes_to_write, bytes_written);
+                if (ret == ESP_OK) ret = ESP_FAIL;
             }
+            if (ret != ESP_OK && report_completion) goto clean_up;
+            if (ret == ESP_OK && playback_id && i->output.fmt.sample_rate > 0) {
+                if (segment_rate != i->output.fmt.sample_rate) {
+                    segment_start_us = elapsed_us;
+                    segment_frames = 0;
+                    segment_rate = i->output.fmt.sample_rate;
+                }
+                segment_frames += i->output.frame_count;
+                elapsed_us = segment_start_us + segment_frames * 1000000 / segment_rate;
+                publish_progress(playback_id, elapsed_us, duration_us);
+            }
+            wrote_audio = true;
+            ret = ESP_OK;
         } else if(decode_status == DECODE_STATUS_NO_DATA_CONTINUE)
         {
             LOGI_2("no data");
         } else { // DECODE_STATUS_DONE || DECODE_STATUS_ERROR
-            LOGI_1("breaking out of playback");
+            *completed = decode_status == DECODE_STATUS_DONE && wrote_audio && !ferror(fp);
+            if (report_completion && !*completed) ret = ESP_FAIL;
             break;
         }
     } while (true);
@@ -469,14 +528,32 @@ static void audio_task(void *pvParam) {
         }
 
         if (i->config.mute_fn) i->config.mute_fn(AUDIO_PLAYER_UNMUTE);
-        esp_err_t ret_val = aplay_file(i, audio_event.fp);
+        bool completed = false;
+        bool interrupted = false;
+        if (audio_event.playback_id) publish_progress(audio_event.playback_id, 0, 0);
+        esp_err_t ret_val = aplay_file(i, audio_event.fp, audio_event.finished_cb != NULL,
+                                       audio_event.playback_id, &completed, &interrupted);
         if(ret_val != ESP_OK)
         {
             ESP_LOGE(TAG, "aplay_file() %d", ret_val);
         }
+        if (completed && audio_event.finished_cb && i->config.drain_fn) {
+            i->config.drain_fn(i->i2s_format.sample_rate);
+        }
         if (i->config.mute_fn) i->config.mute_fn(AUDIO_PLAYER_MUTE);
 
         if(audio_event.fp) fclose(audio_event.fp);
+        if (audio_event.finished_cb && !interrupted) {
+            audio_player_event_t next = {};
+            // A control request submitted during the final decode/write may not
+            // have reached the decode loop before it finished.
+            if (xQueuePeek(i->event_queue, &next, 0) != pdPASS ||
+                (next.type != AUDIO_PLAYER_REQUEST_STOP &&
+                 next.type != AUDIO_PLAYER_REQUEST_PLAY &&
+                 next.type != AUDIO_PLAYER_REQUEST_SHUTDOWN_THREAD)) {
+                audio_event.finished_cb(audio_event.playback_id, completed);
+            }
+        }
     }
 }
 
@@ -497,13 +574,23 @@ static esp_err_t audio_send_event(audio_instance_t *i, audio_player_event_t even
 
 /* ================= New multi-instance API ================= */
 
-esp_err_t audio_instance_play(audio_instance_handle_t h, FILE *fp) {
+static esp_err_t queue_play(audio_instance_handle_t h, FILE *fp, uint32_t playback_id,
+                            audio_player_finished_cb_t finished_cb) {
     audio_instance_t *i = static_cast<audio_instance_t *>(h);
     CHECK_INSTANCE(i);
 
     LOGI_1("%s", __FUNCTION__);
-    audio_player_event_t event = { .type = AUDIO_PLAYER_REQUEST_PLAY, .fp = fp };
+    audio_player_event_t event = {
+        .type = AUDIO_PLAYER_REQUEST_PLAY,
+        .fp = fp,
+        .playback_id = playback_id,
+        .finished_cb = finished_cb,
+    };
     return audio_send_event(i, event);
+}
+
+esp_err_t audio_instance_play(audio_instance_handle_t h, FILE *fp) {
+    return queue_play(h, fp, 0, NULL);
 }
 
 esp_err_t audio_instance_pause(audio_instance_handle_t h) {
@@ -511,7 +598,7 @@ esp_err_t audio_instance_pause(audio_instance_handle_t h) {
     CHECK_INSTANCE(i);
 
     LOGI_1("%s", __FUNCTION__);
-    audio_player_event_t event = { .type = AUDIO_PLAYER_REQUEST_PAUSE, .fp = NULL };
+    audio_player_event_t event = { .type = AUDIO_PLAYER_REQUEST_PAUSE, .fp = NULL, .playback_id = 0, .finished_cb = NULL };
     return audio_send_event(i, event);
 }
 
@@ -520,7 +607,7 @@ esp_err_t audio_instance_resume(audio_instance_handle_t h) {
     CHECK_INSTANCE(i);
 
     LOGI_1("%s", __FUNCTION__);
-    audio_player_event_t event = { .type = AUDIO_PLAYER_REQUEST_RESUME, .fp = NULL };
+    audio_player_event_t event = { .type = AUDIO_PLAYER_REQUEST_RESUME, .fp = NULL, .playback_id = 0, .finished_cb = NULL };
     return audio_send_event(i, event);
 }
 
@@ -529,7 +616,7 @@ esp_err_t audio_instance_stop(audio_instance_handle_t h) {
     CHECK_INSTANCE(i);
 
     LOGI_1("%s", __FUNCTION__);
-    audio_player_event_t event = { .type = AUDIO_PLAYER_REQUEST_STOP, .fp = NULL };
+    audio_player_event_t event = { .type = AUDIO_PLAYER_REQUEST_STOP, .fp = NULL, .playback_id = 0, .finished_cb = NULL };
     return audio_send_event(i, event);
 }
 
@@ -541,7 +628,7 @@ static esp_err_t _internal_audio_player_shutdown_thread(audio_instance_t *i) {
     CHECK_INSTANCE(i);
 
     LOGI_1("%s", __FUNCTION__);
-    audio_player_event_t event = { .type = AUDIO_PLAYER_REQUEST_SHUTDOWN_THREAD, .fp = NULL };
+    audio_player_event_t event = { .type = AUDIO_PLAYER_REQUEST_SHUTDOWN_THREAD, .fp = NULL, .playback_id = 0, .finished_cb = NULL };
     ESP_RETURN_ON_FALSE(NULL != i->event_queue, ESP_ERR_INVALID_STATE,
         TAG, "Audio task not started yet");
     BaseType_t sent = xQueueSendToFront(i->event_queue, &event, pdMS_TO_TICKS(100));
@@ -720,6 +807,22 @@ esp_err_t audio_player_callback_register(audio_player_cb_t call_back, void *user
 
 esp_err_t audio_player_play(FILE *fp) {
     return audio_instance_play(g_instance, fp);
+}
+
+esp_err_t audio_player_play_with_completion(FILE *fp, uint32_t playback_id,
+                                           audio_player_finished_cb_t finished_cb) {
+    return queue_play(g_instance, fp, playback_id, finished_cb);
+}
+
+bool audio_player_get_progress(uint32_t playback_id, audio_player_progress_t *progress)
+{
+    if (!playback_id || !progress) return false;
+
+    portENTER_CRITICAL(&progress_mux);
+    const bool matches = progress_id == playback_id;
+    if (matches) *progress = playback_progress;
+    portEXIT_CRITICAL(&progress_mux);
+    return matches;
 }
 
 esp_err_t audio_player_pause() {

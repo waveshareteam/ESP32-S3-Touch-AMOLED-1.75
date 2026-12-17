@@ -47,7 +47,9 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
@@ -103,6 +105,29 @@ typedef void (*audio_player_cb_t)(audio_player_cb_ctx_t *);
  *    - Others: Fail
  */
 esp_err_t audio_player_play(FILE *fp);
+
+/**
+ * Queue playback with the same ownership contract as audio_player_play().
+ * The worker reports natural EOF (true) or playback failure (false) after
+ * closing the file. Stop, replacement and shutdown do not report completion.
+ * The callback must not block or call UI code. The ID is copied into the request.
+ */
+typedef void (*audio_player_finished_cb_t)(uint32_t playback_id, bool completed);
+esp_err_t audio_player_play_with_completion(FILE *fp, uint32_t playback_id,
+                                           audio_player_finished_cb_t finished_cb);
+
+/** Submitted PCM time and nominal duration in microseconds for a tracked play.
+ * A zero duration means unknown. Submitted time can lead audible output by
+ * the samples buffered by the audio driver.
+ */
+typedef struct {
+    uint64_t elapsed_us;
+    uint64_t duration_us;
+} audio_player_progress_t;
+
+/** Copy the latest snapshot if it belongs to this nonzero playback ID. */
+bool audio_player_get_progress(uint32_t playback_id, audio_player_progress_t *progress);
+
 
 /**
  * @brief Pause playback
@@ -164,6 +189,9 @@ typedef struct {
 
     audio_player_write_fn2 write_fn2;
     void *write_ctx;
+
+    /* Optional output drain before muting natural EOF in monitored playback. */
+    void (*drain_fn)(uint32_t sample_rate);
 } audio_player_config_t;
 
 /**

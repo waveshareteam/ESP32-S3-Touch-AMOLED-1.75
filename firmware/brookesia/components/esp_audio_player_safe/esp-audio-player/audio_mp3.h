@@ -42,7 +42,9 @@ typedef struct {
 
     // set to true if the end of file has been reached
     bool eof_reached;
+    bool first_frame;
 } mp3_instance;
 
 bool is_mp3(FILE *fp);
-DECODE_STATUS decode_mp3(HMP3Decoder mp3_decoder, FILE *fp, decode_data *pData, mp3_instance *pInstance);
+DECODE_STATUS decode_mp3(HMP3Decoder mp3_decoder, FILE *fp, decode_data *pData, mp3_instance *pInstance,
+                         uint64_t *duration_us = nullptr);

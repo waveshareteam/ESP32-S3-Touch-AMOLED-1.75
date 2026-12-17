@@ -256,6 +256,11 @@ void bsp_extra_file_instance_deinit(file_iterator_instance_t **instance);
  */
 esp_err_t bsp_extra_player_play_index(file_iterator_instance_t *instance, int index);
 
+/** Play by index and report the result of this specific request on the audio worker. */
+esp_err_t bsp_extra_player_play_index_with_completion(file_iterator_instance_t *instance, int index,
+                                                     uint32_t playback_id,
+                                                     audio_player_finished_cb_t finished_cb);
+
 /**
  * @brief Play an MP3/WAV file by absolute VFS path.
  */

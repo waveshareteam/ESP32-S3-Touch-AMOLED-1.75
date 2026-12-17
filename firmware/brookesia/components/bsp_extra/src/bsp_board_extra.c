@@ -21,6 +21,7 @@
 #include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #include "bsp/esp-bsp.h"
 #include "bsp_board_extra.h"
@@ -413,6 +414,17 @@ cleanup:
     return ret;
 }
 
+static void player_drain_output(uint32_t sample_rate)
+{
+    /* The BSP TX channel uses the default DMA ring and auto-clears sent
+     * buffers. A successful write can still leave up to one ring of PCM. */
+    if (sample_rate == 0) return;
+    const i2s_chan_config_t tx = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_AUTO, I2S_ROLE_MASTER);
+    const uint32_t frames = tx.dma_desc_num * tx.dma_frame_num;
+    const TickType_t ticks = (frames * configTICK_RATE_HZ + sample_rate - 1) / sample_rate;
+    vTaskDelay(ticks + 1);
+}
+
 esp_err_t bsp_extra_player_init(void)
 {
     if (_is_player_init) {
@@ -423,6 +435,7 @@ esp_err_t bsp_extra_player_init(void)
     ESP_RETURN_ON_ERROR(bsp_extra_codec_dev_resume(), TAG, "Resume codec failed");
 
     audio_player_config_t config = {
+        .drain_fn = player_drain_output,
         .mute_fn = audio_mute_function,
         .write_fn = bsp_extra_i2s_write,
         .clk_set_fn = bsp_extra_codec_set_fs,
@@ -529,7 +542,12 @@ void bsp_extra_file_instance_deinit(file_iterator_instance_t **instance)
     *instance = NULL;
 }
 
-esp_err_t bsp_extra_player_play_index(file_iterator_instance_t *instance, int index)
+static esp_err_t player_play_file(const char *file_path, uint32_t playback_id,
+                                  audio_player_finished_cb_t finished_cb);
+
+esp_err_t bsp_extra_player_play_index_with_completion(file_iterator_instance_t *instance, int index,
+                                                     uint32_t playback_id,
+                                                     audio_player_finished_cb_t finished_cb)
 {
     ESP_RETURN_ON_FALSE(_is_player_init, ESP_ERR_INVALID_STATE, TAG, "Audio player is not initialized");
     ESP_RETURN_ON_FALSE(instance && index >= 0 && (size_t)index < instance->count,
@@ -540,12 +558,23 @@ esp_err_t bsp_extra_player_play_index(file_iterator_instance_t *instance, int in
     ESP_RETURN_ON_FALSE(length > 0 && (size_t)length < sizeof(filename),
                         ESP_ERR_INVALID_SIZE, TAG, "Track path is too long");
 
-    ESP_RETURN_ON_ERROR(bsp_extra_player_play_file(filename), TAG, "Start track failed");
+    ESP_RETURN_ON_ERROR(player_play_file(filename, playback_id, finished_cb), TAG, "Start track failed");
     file_iterator_set_index(instance, (size_t)index);
     return ESP_OK;
 }
 
+esp_err_t bsp_extra_player_play_index(file_iterator_instance_t *instance, int index)
+{
+    return bsp_extra_player_play_index_with_completion(instance, index, 0, NULL);
+}
+
 esp_err_t bsp_extra_player_play_file(const char *file_path)
+{
+    return player_play_file(file_path, 0, NULL);
+}
+
+static esp_err_t player_play_file(const char *file_path, uint32_t playback_id,
+                                  audio_player_finished_cb_t finished_cb)
 {
     ESP_RETURN_ON_FALSE(_is_player_init, ESP_ERR_INVALID_STATE, TAG, "Audio player is not initialized");
     ESP_RETURN_ON_FALSE(file_path, ESP_ERR_INVALID_ARG, TAG, "Track path is NULL");
@@ -555,7 +584,7 @@ esp_err_t bsp_extra_player_play_file(const char *file_path)
     FILE *file = fopen(file_path, "rb");
     ESP_RETURN_ON_FALSE(file, ESP_ERR_NOT_FOUND, TAG, "Open track failed: %s", file_path);
 
-    esp_err_t ret = audio_player_play(file);
+    esp_err_t ret = audio_player_play_with_completion(file, playback_id, finished_cb);
     if (ret != ESP_OK) {
         fclose(file);
         return ret;
