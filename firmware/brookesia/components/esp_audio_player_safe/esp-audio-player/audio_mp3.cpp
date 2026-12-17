@@ -69,7 +69,9 @@ DECODE_STATUS decode_mp3(HMP3Decoder mp3_decoder, FILE *fp, decode_data *pData, 
         pInstance->bytes_in_data_buf = unread_bytes + nRead;
         pInstance->read_ptr = pInstance->data_buf;
 
-        if ((nRead == 0) || feof(fp)) {
+        if (ferror(fp)) return DECODE_STATUS_ERROR;
+
+        if (feof(fp)) {
             pInstance->eof_reached = true;
         }
 
@@ -83,6 +85,14 @@ DECODE_STATUS decode_mp3(HMP3Decoder mp3_decoder, FILE *fp, decode_data *pData, 
     if(unread_bytes == 0) {
         LOGI_1("unread_bytes == 0, status done");
         return DECODE_STATUS_DONE;
+    }
+
+    /* ID3v1 is a fixed-size footer. Do not decode sync-like bytes in it. */
+    if (pInstance->eof_reached && unread_bytes >= sizeof(mp3_id3_header_v1_t) &&
+        memcmp(pInstance->read_ptr + unread_bytes - sizeof(mp3_id3_header_v1_t), "TAG", 3) == 0) {
+        unread_bytes -= sizeof(mp3_id3_header_v1_t);
+        pInstance->bytes_in_data_buf -= sizeof(mp3_id3_header_v1_t);
+        if (unread_bytes == 0) return DECODE_STATUS_DONE;
     }
 
     /* Find MP3 sync word from read buffer */
@@ -120,7 +130,7 @@ DECODE_STATUS decode_mp3(HMP3Decoder mp3_decoder, FILE *fp, decode_data *pData, 
         } else {
             if (pInstance->eof_reached) {
                 ESP_LOGE(TAG, "status error %d, but EOF", mp3_dec_err);
-                return DECODE_STATUS_DONE;
+                return DECODE_STATUS_ERROR;
             } else if (mp3_dec_err == ERR_MP3_MAINDATA_UNDERFLOW) {
                 // underflow indicates MP3Decode should be called again
                 LOGI_1("underflow read ptr is 0x%p", read_ptr);

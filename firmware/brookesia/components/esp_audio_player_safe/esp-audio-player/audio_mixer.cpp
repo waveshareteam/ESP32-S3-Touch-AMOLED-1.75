@@ -469,7 +469,7 @@ audio_stream_handle_t audio_stream_new(audio_stream_config_t *cfg) {
     /* DECODER type stream? create a player instance and queue */
     if (cfg->type == AUDIO_STREAM_TYPE_DECODER) {
         // new player instance
-        audio_player_config_t instance_cfg;
+        audio_player_config_t instance_cfg{};
         instance_cfg.mute_fn = NULL;
         instance_cfg.clk_set_fn = mixer_stream_clk_set_fn;
         instance_cfg.coreID = cfg->coreID;

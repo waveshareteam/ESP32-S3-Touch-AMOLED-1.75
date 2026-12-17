@@ -47,7 +47,9 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
@@ -103,6 +105,16 @@ typedef void (*audio_player_cb_t)(audio_player_cb_ctx_t *);
  *    - Others: Fail
  */
 esp_err_t audio_player_play(FILE *fp);
+
+/**
+ * Queue playback with the same ownership contract as audio_player_play().
+ * The worker reports natural EOF (true) or playback failure (false) after
+ * closing the file. Stop, replacement and shutdown do not report completion.
+ * The callback must not block or call UI code. The ID is copied into the request.
+ */
+typedef void (*audio_player_finished_cb_t)(uint32_t playback_id, bool completed);
+esp_err_t audio_player_play_with_completion(FILE *fp, uint32_t playback_id,
+                                           audio_player_finished_cb_t finished_cb);
 
 /**
  * @brief Pause playback
@@ -164,6 +176,9 @@ typedef struct {
 
     audio_player_write_fn2 write_fn2;
     void *write_ctx;
+
+    /* Optional output drain before muting natural EOF in monitored playback. */
+    void (*drain_fn)(uint32_t sample_rate);
 } audio_player_config_t;
 
 /**
