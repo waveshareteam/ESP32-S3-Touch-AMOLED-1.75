@@ -196,7 +196,12 @@ static lv_obj_t * add_list_button(lv_obj_t * parent, uint32_t track_id)
 {
     uint32_t t = lv_demo_music_get_track_length(track_id);
     char time[32];
-    lv_snprintf(time, sizeof(time), "%"LV_PRIu32":%02"LV_PRIu32, t / 60, t % 60);
+    if(t) {
+        lv_snprintf(time, sizeof(time), "%"LV_PRIu32":%02"LV_PRIu32, t / 60, t % 60);
+    }
+    else {
+        lv_snprintf(time, sizeof(time), "--:--");
+    }
     const char * title = lv_demo_music_get_title(track_id);
     const char * artist = lv_demo_music_get_artist(track_id);
 
