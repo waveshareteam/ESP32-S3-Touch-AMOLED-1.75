@@ -10,7 +10,7 @@ tags:
 
 dependencies:
   idf: ">=5.5"
-  lvgl/lvgl: ">=8,<10"
+  lvgl/lvgl: ">=9,<10"
   esp_lcd_co5300: "*"
   waveshare/esp_lcd_touch_cst9217: "*"
   espressif/esp_lvgl_adapter:
