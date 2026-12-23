@@ -7,5 +7,5 @@ dependencies:
     version: "*"
   waveshare/esp32_s3_touch_amoled_1_75: "*"
   lvgl/lvgl:
-    version: "^9.*"
+    version: "9.4.0"
     public: true
