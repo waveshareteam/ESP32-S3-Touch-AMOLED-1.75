@@ -1,23 +1,27 @@
-**/.git/
-
-**/.gitmodules
-**/.gitattributes
-**/.gitkeep
 **/.vscode
-**/.gitindex
-**/.gitlog
-**/.git-*
 **/.idea
 **/build
 **/managed_components
+**/components/gen_bmgr_codes/
 **/dependencies.lock
 **/sdkconfig
+**/sdkconfig.old
 **/__pycache__/
-**/*.pyc
 release-artifacts/
-releases/dist/
-releases/downloads/
+release-downloads/
+release-dist/
 
-# Local copies of reference-project audio are kept outside the SPIFFS input
-# and must never enter source or firmware release artifacts.
-firmware/brookesia/excluded-media-reference/
+# Local AI coding agent state
+.claude/
+.cursor/
+.codex/
+.gemini/
+.windsurf/
+.continue/
+.roo/
+.cline/
+.aider*
+
+**/*.pyc
+# Keep local reference recordings out of the factory project.
+examples/factory/excluded-media-reference/
