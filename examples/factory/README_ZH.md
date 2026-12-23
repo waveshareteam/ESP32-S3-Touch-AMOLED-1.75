@@ -4,7 +4,7 @@
 
 面向客户的交付说明，以及烧录、SD 卡和 FFmpeg 素材制作说明见
 [`../README_ZH.md`](../README_ZH.md) 和
-[`../MEDIA_GUIDE_ZH.md`](../MEDIA_GUIDE_ZH.md)。本地应用、公共服务与安全覆盖层
+[`MEDIA_GUIDE_ZH.md`](MEDIA_GUIDE_ZH.md)。本地应用、公共服务与安全覆盖层
 的维护边界见[组件说明](components/README_ZH.md)。
 
 本项目将 ESP32-P4-WIFI6-Touch-LCD-4B Brookesia 固件中可复用的应用层
@@ -64,7 +64,7 @@ CST9217 触摸控制器、ES8311/ES7210 音频器件以及 ESP32-S3 原生 Wi-Fi
 被意外拔出后重新插入，存储服务会先丢弃失效的挂载并重新挂载，再将文件系统交给
 应用。安全弹出状态会保持锁定，直至用户明确选择 **Rescan card（重新扫描存储卡）**。
 
-`firmware/SD-Card-Media-260805.zip` 中提供了不受版权限制的 WAV、基线编码
+`examples/factory/SD-Card-Media-260805.zip` 中提供了不受版权限制的 WAV、基线编码
 JPEG 和 MJPEG/PCM AVI 测试素材。其中六首 WAV 曲目还覆盖 MusicPlayer 的第二个
 列表页面。`tools/prepare_sd_card.ps1` 会直接读取该 ZIP，并在不格式化存储卡、
 不替换现有文件的前提下，将测试素材复制到 FAT/FAT32 可移动存储卡。
@@ -98,7 +98,7 @@ python managed_components/lvgl__lvgl/scripts/LVGLImage.py --ofmt C --cf ARGB8888
 使用 ESP-IDF 5.5，并以 `esp32s3` 为目标进行构建：
 
 ```text
-idf.py -C firmware/brookesia set-target esp32s3 build
+idf.py -C examples/factory set-target esp32s3 build
 ```
 
 本项目复用 `examples/esp-idf/03_esp-brookesia/components/` 中已经维护的
@@ -109,7 +109,7 @@ ESP-SR 模型分区预留 960 KB。构建过程会生成并烧录选定的 WakeN
 托管 `xiaozhi-fonts` 组件中暂存 AIChats 字体。生成的 SPIFFS 镜像不包含任何
 第三方音乐或提示音频。
 
-使用 `idf.py -C firmware/brookesia flash monitor` 执行完整烧录。首次安装 AIChats
+使用 `idf.py -C examples/factory flash monitor` 执行完整烧录。首次安装 AIChats
 时必须执行完整烧录，因为分区表、`srmodels.bin`、应用程序和 `storage.bin` 必须
 相互匹配。
 

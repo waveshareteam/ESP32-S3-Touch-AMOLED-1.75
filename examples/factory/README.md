@@ -4,7 +4,7 @@
 
 Customer-facing delivery and media-production instructions are in
 [`../README.md`](../README.md) and
-[`../MEDIA_GUIDE.md`](../MEDIA_GUIDE.md). Local application, service, and
+[`MEDIA_GUIDE.md`](MEDIA_GUIDE.md). Local application, service, and
 safe-override boundaries are documented in the
 [Component Guide](components/README.md).
 
@@ -70,7 +70,7 @@ stale mount and remounts it before handing the filesystem to an application.
 Safe eject remains latched until the user explicitly chooses **Rescan card**.
 
 Copyright-free WAV, baseline JPEG, and MJPEG/PCM AVI fixtures are provided in
-`firmware/SD-Card-Media-260805.zip`. The six WAV tracks also cover
+`examples/factory/SD-Card-Media-260805.zip`. The six WAV tracks also cover
 MusicPlayer's second list page. `tools/prepare_sd_card.ps1` reads the ZIP
 directly and copies the fixtures to a FAT/FAT32 removable card without
 formatting it or replacing existing files.
@@ -109,7 +109,7 @@ python managed_components/lvgl__lvgl/scripts/LVGLImage.py --ofmt C --cf ARGB8888
 Use ESP-IDF 5.5 and build for `esp32s3`:
 
 ```text
-idf.py -C firmware/brookesia set-target esp32s3 build
+idf.py -C examples/factory set-target esp32s3 build
 ```
 
 The project uses the Brookesia core and SquareLine component already maintained
@@ -122,7 +122,7 @@ flashes the selected WakeNet model and stages the AIChats font from the managed
 `xiaozhi-fonts` component. The generated SPIFFS image contains no third-party
 music or prompt audio.
 
-Use `idf.py -C firmware/brookesia flash monitor` for a complete flash. A full
+Use `idf.py -C examples/factory flash monitor` for a complete flash. A full
 flash is required when installing AIChats for the first time because the
 partition table, `srmodels.bin`, application, and `storage.bin` must all match.
 

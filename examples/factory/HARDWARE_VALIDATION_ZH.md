@@ -9,19 +9,19 @@
 连接硬件前，先在仓库根目录校验发布文件和源码中的测试素材：
 
 ```powershell
-& .\firmware\brookesia\tools\hardware_preflight.ps1 -Offline
+& .\examples\factory\tools\hardware_preflight.ps1 -Offline
 ```
 
 ## 1. 准备确定性的 SD 卡测试素材
 
-客户 SD 卡素材包为 `firmware/SD-Card-Media-260805.zip`。准备脚本会直接读取该
+客户 SD 卡素材包为 `examples/factory/SD-Card-Media-260805.zip`。准备脚本会直接读取该
 压缩包，因此仓库中不保留重复解压的素材目录。如需把项目生成的合成测试素材
 重新生成到临时工作目录，请使用安装了 Pillow 的 Python 环境：
 
 ```powershell
 python -m pip install Pillow
 $mediaWorkDir = Join-Path $env:TEMP "esp32-s3-touch-amoled-1-75-sd-media"
-python firmware\brookesia\tools\generate_sd_test_media.py $mediaWorkDir
+python examples\factory\tools\generate_sd_test_media.py $mediaWorkDir
 ```
 
 将 SD 卡插入 Windows 读卡器，然后复制测试素材目录树；脚本不会格式化存储卡，
@@ -29,8 +29,8 @@ python firmware\brookesia\tools\generate_sd_test_media.py $mediaWorkDir
 
 ```powershell
 $sdDrive = 'X:' # 替换为 SD 卡盘符。
-& .\firmware\brookesia\tools\prepare_sd_card.ps1 -Drive $sdDrive
-& .\firmware\brookesia\tools\hardware_preflight.ps1 -Offline -SdDrive $sdDrive
+& .\examples\factory\tools\prepare_sd_card.ps1 -Drive $sdDrive
+& .\examples\factory\tools\hardware_preflight.ps1 -Offline -SdDrive $sdDrive
 ```
 
 脚本会拒绝 Windows 系统盘，并且默认拒绝系统未识别为可移动磁盘的驱动器。只有在
@@ -63,7 +63,7 @@ exFAT。复制脚本会拒绝不支持的文件系统，而且绝不会格式化
 
 ```powershell
 $port = 'COMx' # 替换为开发板串口。
-& .\firmware\brookesia\tools\hardware_preflight.ps1 -Port $port
+& .\examples\factory\tools\hardware_preflight.ps1 -Port $port
 python -m esptool --chip esp32s3 --port $port --baud 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 16MB --flash_freq 80m 0x0 firmware\ESP32-S3-Touch-AMOLED-1.75_FactoryOnly_20260805.bin
 ```
 
@@ -72,7 +72,7 @@ python -m esptool --chip esp32s3 --port $port --baud 460800 --before default_res
 ```powershell
 $port = 'COMx' # 替换为开发板串口。
 $brookesiaBuildDir = Join-Path $env:TEMP "esp32-s3-touch-amoled-1-75-build-v5.5.4"
-idf.py -C firmware\brookesia -B $brookesiaBuildDir -p $port monitor
+idf.py -C examples\factory -B $brookesiaBuildDir -p $port monitor
 ```
 
 首次启动必须正常进入启动器，不得出现 panic、栈溢出、看门狗、白屏或刷新不完整。

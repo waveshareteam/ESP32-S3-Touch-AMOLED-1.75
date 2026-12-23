@@ -10,12 +10,12 @@ From the repository root, verify the release files and source fixtures before
 connecting hardware:
 
 ```powershell
-& .\firmware\brookesia\tools\hardware_preflight.ps1 -Offline
+& .\examples\factory\tools\hardware_preflight.ps1 -Offline
 ```
 
 ## 1. Prepare deterministic SD media
 
-The customer SD package is `firmware/SD-Card-Media-260805.zip`. The preparation
+The customer SD package is `examples/factory/SD-Card-Media-260805.zip`. The preparation
 script reads that archive directly, so a duplicate extracted media directory is
 not kept in the repository. To regenerate the project-generated synthetic fixtures into a
 temporary working directory, use a Python environment with Pillow:
@@ -23,7 +23,7 @@ temporary working directory, use a Python environment with Pillow:
 ```powershell
 python -m pip install Pillow
 $mediaWorkDir = Join-Path $env:TEMP "esp32-s3-touch-amoled-1-75-sd-media"
-python firmware\brookesia\tools\generate_sd_test_media.py $mediaWorkDir
+python examples\factory\tools\generate_sd_test_media.py $mediaWorkDir
 ```
 
 Insert the SD card into a Windows reader and copy the fixture tree without
@@ -31,8 +31,8 @@ formatting or deleting existing files:
 
 ```powershell
 $sdDrive = 'X:' # Replace with the SD-card drive.
-& .\firmware\brookesia\tools\prepare_sd_card.ps1 -Drive $sdDrive
-& .\firmware\brookesia\tools\hardware_preflight.ps1 -Offline -SdDrive $sdDrive
+& .\examples\factory\tools\prepare_sd_card.ps1 -Drive $sdDrive
+& .\examples\factory\tools\hardware_preflight.ps1 -Offline -SdDrive $sdDrive
 ```
 
 The script refuses the Windows system drive and, by default, any drive not
@@ -68,7 +68,7 @@ the full preflight before flashing:
 
 ```powershell
 $port = 'COMx' # Replace with the board's serial port.
-& .\firmware\brookesia\tools\hardware_preflight.ps1 -Port $port
+& .\examples\factory\tools\hardware_preflight.ps1 -Port $port
 python -m esptool --chip esp32s3 --port $port --baud 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 16MB --flash_freq 80m 0x0 firmware\ESP32-S3-Touch-AMOLED-1.75_FactoryOnly_20260805.bin
 ```
 
@@ -78,7 +78,7 @@ environment:
 ```powershell
 $port = 'COMx' # Replace with the board's serial port.
 $brookesiaBuildDir = Join-Path $env:TEMP "esp32-s3-touch-amoled-1-75-build-v5.5.4"
-idf.py -C firmware\brookesia -B $brookesiaBuildDir -p $port monitor
+idf.py -C examples\factory -B $brookesiaBuildDir -p $port monitor
 ```
 
 The first boot must reach the launcher without a panic, stack overflow,

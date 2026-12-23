@@ -89,7 +89,7 @@ if ([string]::IsNullOrWhiteSpace($FirmwarePath)) {
     )
 }
 if ([string]::IsNullOrWhiteSpace($MediaZipPath)) {
-    $MediaZipPath = Join-Path $repoRoot 'firmware\SD-Card-Media-260805.zip'
+    $MediaZipPath = Join-Path $repoRoot 'examples\factory\SD-Card-Media-260805.zip'
 }
 
 $resolvedFirmware = $null

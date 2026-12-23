@@ -4,7 +4,7 @@ param(
     [ValidatePattern('^[A-Za-z]:[\\/]?$')]
     [string]$Drive,
 
-    [string]$MediaSource = (Join-Path $PSScriptRoot '..\..\SD-Card-Media-260805.zip'),
+    [string]$MediaSource = (Join-Path $PSScriptRoot '..\SD-Card-Media-260805.zip'),
 
     [switch]$AllowFixedDrive,
     [switch]$Overwrite
