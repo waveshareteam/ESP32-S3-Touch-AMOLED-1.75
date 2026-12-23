@@ -1,40 +1,27 @@
-# 沉浸式方块
+# 04_Immersive_block
 
-> [English](README.md)
+[English](README.md) | [简体中文](README_ZH.md)
 
-此 ESP-IDF 示例在 ESP32-S3-Touch-AMOLED-1.75 上渲染由运动控制的下落方块场景。
+## 功能
 
-## 硬件
+使用 QMI8658 的运动数据控制 LVGL 9 界面中的图形。
 
-- ESP32-S3-Touch-AMOLED-1.75
-- QSPI AMOLED 显示屏
-- 电容触摸
-- QMI8658 IMU
+## 硬件需求
 
-倾斜开发板即可控制场景。示例会初始化开发板显示和 I2C 总线、读取 QMI8658，并从独立应用任务更新 LVGL 界面。
+ESP32-S3-Touch-AMOLED-1.75 开发板。
 
-## 支持版本
+## 怎么运行
 
-- ESP-IDF `v5.5.5`
-- ESP-IDF `v6.0.2`
-- 目标 `esp32s3`
-
-## 构建与烧录
-
-在仓库根目录且已激活 ESP-IDF 的环境中运行：
+激活 ESP-IDF v6.1.1，在本目录运行以下命令。
 
 ```bash
-idf.py -C examples/esp-idf/04_Immersive_block \
-  -B build/04_Immersive_block \
-  set-target esp32s3 build
-
-idf.py -C examples/esp-idf/04_Immersive_block \
-  -B build/04_Immersive_block \
-  -p PORT flash monitor
+idf.py set-target esp32s3 build flash monitor
 ```
 
-## 运行说明
+## 预期现象
 
-显示更新使用有界锁等待和固定帧延迟。长时间渲染操作会让出系统任务，且每帧执行的工作量受限。更改动画密度或增加效果时应保留这些调度保护；无界渲染可能触发任务看门狗。
+启动时保持开发板水平，校准后倾斜开发板即可移动图形。
 
-如需预编译镜像，请使用 GitHub Release 中匹配的 `04_Immersive_block` 软件包，并从 `0x0` 烧录其合并二进制文件。
+## 常见问题
+
+若静止时图形仍明显漂移，请将开发板平放在稳定的台面上，重启并等待校准完成。

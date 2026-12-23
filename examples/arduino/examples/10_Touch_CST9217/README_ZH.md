@@ -1,48 +1,29 @@
-# CST9217 触摸诊断
+# 10_Touch_CST9217
 
-> [English](README.md)
+[English](README.md) | [简体中文](README_ZH.md)
 
-此 Arduino 示例通过串口监视器报告原始 CST9217 触摸坐标，不会启动 AMOLED 显示或 LVGL。它将触摸控制器、I2C 总线、复位引脚和中断线与图形栈的其他部分隔离开来。
+## 功能
 
-## 硬件
+通过串口报告 CST9217 原始触摸坐标，屏幕和 LVGL 保持关闭。
 
-- ESP32-S3-Touch-AMOLED-1.75
-- 板载 CST9217 触摸控制器
-- 115200 波特率的 USB 串口连接
+## 硬件需求
 
-此开发板使用的 CST9217 驱动支持最多两个同时触摸点。
+ESP32-S3-Touch-AMOLED-1.75 开发板。
 
-## 构建
+## 怎么运行
 
-使用 Arduino-ESP32 `3.3.10`、16 MB Flash、`app3M_fat9M_16MB` 分区方案和捆绑库：
+安装 Arduino-ESP32 3.3.10，将项目文件夹设为 [examples/arduino](../../)。打开 `10_Touch_CST9217.ino`，按下表设置「工具」菜单后上传。
 
-```bash
-arduino-cli compile \
-  --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB" \
-  --libraries examples/arduino/libraries \
-  examples/arduino/10_Touch_CST9217
-```
+| 工具菜单 | 取值 |
+| --- | --- |
+| Board | ESP32S3 Dev Module |
+| Flash Size | 16MB (128Mb) |
+| Partition Scheme | 16M Flash (3MB APP/9.9MB FATFS) |
 
-## 预期输出
+## 预期现象
 
-初始化后，触摸面板会打印活动触点数量和原始坐标：
+用一根或两根手指触摸，串口以 115200 波特率输出触点数及各点的原始坐标。
 
-```text
-Touch controller: CST9217
-Supported touch points: 2
-Reporting raw controller coordinates.
-Touch points: 2
-  Point 1: raw_x=120 raw_y=210
-  Point 2: raw_x=338 raw_y=275
-```
+## 常见问题
 
-这些是控制器的原始坐标。LVGL 示例在使用触摸输入前会应用开发板的 `466 x 466` 边界和 XY 镜像，因此显示的坐标可能不同。
-
-## 硬件验证
-
-发布前请验证：
-
-- 面板所有边缘的重复单指点击。
-- 双指检测和坐标稳定性。
-- 长按和快速连续触摸。
-- 长时间运行中稳定的中断处理。
+屏幕保持黑屏。原始坐标与 LVGL 示例中经过镜像处理的坐标可能不同。
