@@ -2,7 +2,7 @@
 
 > [English](README.md)
 
-`ESP32-S3-Touch-AMOLED-1.75-details-1.jpg` 是英文与中文仓库首页使用的 Waveshare 官方产品图。
+[白底主图](esp32-s3-touch-amoled-1.75.jpg)来自[微雪商品页](https://www.waveshare.com/product/esp32-s3-touch-amoled-1.75.htm)，原首页图片保留为[细节图](ESP32-S3-Touch-AMOLED-1.75-details-1.jpg)。
 
 - 来源: <https://www.waveshare.com/img/devkit/ESP32-S3-Touch-AMOLED-1.75/ESP32-S3-Touch-AMOLED-1.75-details-1.jpg>
 - 产品页: <https://www.waveshare.com/product/esp32-s3-touch-amoled-1.75.htm>
