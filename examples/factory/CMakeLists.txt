@@ -21,6 +21,14 @@ add_compile_options(
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(esp32-s3-touch-amoled-brookesia)
 
+# GCC 15 warns about the legacy varargs syntax in esp-boost 0.3.1.
+# Keep the diagnostic visible until the bundled Brookesia core supports a fixed release.
+if(TARGET __idf_espressif__esp-boost AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(__idf_espressif__esp-boost PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:-Wno-error=deprecated-variadic-comma-omission>"
+    )
+endif()
+
 # mcp-c-sdk 2.0.1 contains bounded strncpy calls that GCC 14 cannot prove are
 # terminated.  Keep the compatibility exception local to that managed target;
 # project sources retain the normal warnings-as-errors policy.
