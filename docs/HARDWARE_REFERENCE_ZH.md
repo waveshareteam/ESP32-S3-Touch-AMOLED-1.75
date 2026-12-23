@@ -171,10 +171,10 @@ BSP 将 D1 至 D7 配置为未连接，也未声明卡检测或写保护 GPIO。
 
 ## 参考资料
 
-- [仓库原理图](Schematic/ESP32-S3-Touch-AMOLED-1.75-schematic.pdf)
-- [当前维护的 ESP-IDF BSP 引脚定义](firmware/brookesia/components/waveshare__esp32_s3_touch_amoled_1_75/include/bsp/esp32_s3_touch_amoled_1_75.h)
-- [当前维护的 ESP-IDF BSP 实现](firmware/brookesia/components/waveshare__esp32_s3_touch_amoled_1_75/esp32_s3_touch_amoled_1_75.c)
-- [AXP2101 ESP-IDF 示例](examples/esp-idf/01_AXP2101)
-- [LC76G I2C Arduino 示例](examples/arduino/09_LC76G_I2C/09_LC76G_I2C.ino)
+- [仓库原理图](../hardware/schematic/ESP32-S3-Touch-AMOLED-1.75-schematic.pdf)
+- [当前维护的 ESP-IDF BSP 引脚定义](../examples/factory/components/waveshare__esp32_s3_touch_amoled_1_75/include/bsp/esp32_s3_touch_amoled_1_75.h)
+- [当前维护的 ESP-IDF BSP 实现](../examples/factory/components/waveshare__esp32_s3_touch_amoled_1_75/esp32_s3_touch_amoled_1_75.c)
+- [AXP2101 ESP-IDF 示例](../examples/esp-idf/01_AXP2101)
+- [LC76G I2C Arduino 示例](../examples/arduino/examples/09_LC76G_I2C/09_LC76G_I2C.ino)
 - [Waveshare 官方文档](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75)
 - [Waveshare 官方产品页](https://www.waveshare.com/product/esp32-s3-touch-amoled-1.75.htm)

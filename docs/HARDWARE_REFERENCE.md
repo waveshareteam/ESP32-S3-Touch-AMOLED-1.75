@@ -172,10 +172,10 @@ All GPIO signals use 3.3 V logic and are not 5 V tolerant. VBUS is a power rail,
 
 ## References
 
-- [Repository schematic](Schematic/ESP32-S3-Touch-AMOLED-1.75-schematic.pdf)
-- [Maintained ESP-IDF BSP pin definitions](firmware/brookesia/components/waveshare__esp32_s3_touch_amoled_1_75/include/bsp/esp32_s3_touch_amoled_1_75.h)
-- [Maintained ESP-IDF BSP implementation](firmware/brookesia/components/waveshare__esp32_s3_touch_amoled_1_75/esp32_s3_touch_amoled_1_75.c)
-- [AXP2101 ESP-IDF example](examples/esp-idf/01_AXP2101)
-- [LC76G I2C Arduino example](examples/arduino/09_LC76G_I2C/09_LC76G_I2C.ino)
+- [Repository schematic](../hardware/schematic/ESP32-S3-Touch-AMOLED-1.75-schematic.pdf)
+- [Maintained ESP-IDF BSP pin definitions](../examples/factory/components/waveshare__esp32_s3_touch_amoled_1_75/include/bsp/esp32_s3_touch_amoled_1_75.h)
+- [Maintained ESP-IDF BSP implementation](../examples/factory/components/waveshare__esp32_s3_touch_amoled_1_75/esp32_s3_touch_amoled_1_75.c)
+- [AXP2101 ESP-IDF example](../examples/esp-idf/01_AXP2101)
+- [LC76G I2C Arduino example](../examples/arduino/examples/09_LC76G_I2C/09_LC76G_I2C.ino)
 - [Official Waveshare documentation](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75)
 - [Official Waveshare product page](https://www.waveshare.com/product/esp32-s3-touch-amoled-1.75.htm)

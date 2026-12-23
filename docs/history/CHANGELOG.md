@@ -12,7 +12,7 @@ All notable repository and firmware changes are documented here.
   signal from TCA9554 EXIO4 and BOOT from GPIO0, with live levels and latched
   pass results and no AXP2101 button-register dependency.
 - Board-specific CST9217 raw single- and two-point touch diagnostic under
-  `examples/arduino/10_Touch_CST9217/`.
+  `examples/arduino/examples/10_Touch_CST9217/`.
 - Equivalent English and Simplified Chinese repository guides, board-level hardware references,
   user and maintainer documentation, release notes, and public collaboration guidance.
 - Explicit English and Simplified Chinese firmware delivery, media-production, hardware-validation,
