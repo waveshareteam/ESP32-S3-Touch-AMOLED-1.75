@@ -202,7 +202,7 @@ See the [SD-card Media Guide](../examples/factory/MEDIA_GUIDE.md) for exact dire
 
 ## Request Support with Minimal, Redacted Evidence
 
-Follow [the support guidance](../README.md#-support) and include only the evidence needed to reproduce the first
+Follow [the support guidance](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75/issues/new/choose) and include only the evidence needed to reproduce the first
 failure:
 
 - Exact board variant and any connected expansion hardware.
