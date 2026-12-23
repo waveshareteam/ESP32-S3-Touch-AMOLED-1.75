@@ -321,8 +321,10 @@ if ($Offline) {
         # CommandInfo.Source is empty. Resolve it by command name so both the
         # function wrapper and a directly installed idf.py remain supported.
         $idfVersion = (& 'idf.py' --version 2>&1 | Out-String).Trim()
-        if ($LASTEXITCODE -ne 0 -or $idfVersion -ne 'ESP-IDF v6.1.1') {
-            throw "Expected ESP-IDF v6.1.1, received '$idfVersion'"
+        $product = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.github\product.json') | ConvertFrom-Json
+        $expectedIdf = "ESP-IDF $($product.factory_firmware.esp_idf)"
+        if ($LASTEXITCODE -ne 0 -or $idfVersion -ne $expectedIdf) {
+            throw "Expected $expectedIdf, received '$idfVersion'"
         }
         Write-Pass "ESP-IDF command reports $idfVersion"
     } catch {
@@ -333,7 +335,7 @@ if ($Offline) {
         $null = Get-Command python -ErrorAction Stop
         $esptoolOutput = (& 'python' -m esptool version 2>&1 | Out-String).Trim()
         if ($LASTEXITCODE -ne 0 -or
-                $esptoolOutput -notmatch '(?m)^esptool\.py v([^\r\n]+)\r?$') {
+                $esptoolOutput -notmatch '(?m)^esptool v([^\r\n]+)\r?$') {
             throw 'esptool is unavailable through the active Python'
         }
         $esptoolVersion = $Matches[1]

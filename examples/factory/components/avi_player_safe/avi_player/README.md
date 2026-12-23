@@ -21,7 +21,7 @@ The repository root `LICENSE` contains the Apache License 2.0.
 Run the following command from the repository root:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\firmware\brookesia\components\avi_player_safe\avi_player\tests\host\run_tests.ps1
+powershell -ExecutionPolicy Bypass -File .\examples\factory\components\avi_player_safe\avi_player\tests\host\run_tests.ps1
 ```
 
 The test compiles the production `avi_player.c` against lightweight

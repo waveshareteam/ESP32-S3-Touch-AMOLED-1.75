@@ -17,7 +17,7 @@
 在仓库根目录执行：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\firmware\brookesia\components\avi_player_safe\avi_player\tests\host\run_tests.ps1
+powershell -ExecutionPolicy Bypass -File .\examples\factory\components\avi_player_safe\avi_player\tests\host\run_tests.ps1
 ```
 
 测试会使用轻量、基于 pthread 的 ESP-IDF stub 编译生产代码 `avi_player.c`，并检查
