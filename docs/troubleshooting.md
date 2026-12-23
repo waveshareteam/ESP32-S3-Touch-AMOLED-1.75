@@ -50,8 +50,7 @@ with only an application binary present.
 3. Capture the boot banner and the first panic, watchdog message, or backtrace. Later repetitions of
    the same reset usually add no new information.
 4. For source builds, confirm the documented ESP-IDF version, the project's `sdkconfig.defaults`, and
-   its partition table. Keep `sdkconfig.defaults.v6` enabled for the ESP-Brookesia example on ESP-IDF
-   v6.
+   its partition table. ESP-IDF automatically loads `sdkconfig.defaults.esp32s3` for the Brookesia example.
 
 Do not replace individual Brookesia, LVGL, BSP, or audio components with copies from another board.
 Display locks, task stacks, audio ownership, and memory configuration are board/project-specific.
@@ -152,7 +151,7 @@ all reports.
   before it. Do not treat silence, an audio-busy message, and a reboot as the same failure.
 
 For predictable validation, use the WAV profile and test fixtures documented in the
-[SD-card Media Guide](../firmware/MEDIA_GUIDE.md).
+[SD-card Media Guide](../examples/factory/MEDIA_GUIDE.md).
 
 ## SpecAnalyzer, Recorder, ES7210, or Microphones Fail
 
@@ -186,7 +185,7 @@ For predictable validation, use the WAV profile and test fixtures documented in 
 - If playback stutters, use 320 × 240 at 10 fps, reduce per-frame JPEG size, and test with the supplied
   synthetic AVI before blaming the card or display.
 
-See the [SD-card Media Guide](../firmware/MEDIA_GUIDE.md) for exact directories, FFmpeg recipes,
+See the [SD-card Media Guide](../examples/factory/MEDIA_GUIDE.md) for exact directories, FFmpeg recipes,
 `ffprobe` checks, safe-eject behavior, and Recorder recovery.
 
 ## Arduino Core, Board, or Library Conflicts
@@ -203,7 +202,7 @@ See the [SD-card Media Guide](../firmware/MEDIA_GUIDE.md) for exact directories,
 
 ## Request Support with Minimal, Redacted Evidence
 
-Follow [SUPPORT.md](../SUPPORT.md) and include only the evidence needed to reproduce the first
+Follow [the support guidance](../README.md#-support) and include only the evidence needed to reproduce the first
 failure:
 
 - Exact board variant and any connected expansion hardware.

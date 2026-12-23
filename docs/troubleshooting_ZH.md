@@ -46,7 +46,7 @@ python -m esptool --chip esp32s3 --port PORT erase_flash
 3. 记录启动信息，以及第一次 Panic、看门狗信息或回溯。后续重复出现的同一复位通常不会增加有效
    信息。
 4. 对于源码构建，确认使用文档规定的 ESP-IDF 版本、工程自带的 `sdkconfig.defaults` 和分区表。
-   在 ESP-IDF v6 下构建 ESP-Brookesia 示例时，请保留 `sdkconfig.defaults.v6`。
+   ESP-IDF 构建 Brookesia 示例时会自动读取 `sdkconfig.defaults.esp32s3`。
 
 不要用其他开发板的副本单独替换 Brookesia、LVGL、BSP 或音频组件。显示锁、任务栈、音频所有权和
 内存配置都与具体开发板和工程有关。
@@ -131,7 +131,7 @@ python -m esptool --chip esp32s3 --port PORT erase_flash
 - 如果打开应用导致复位，请记录第一次 Panic/回溯以及紧邻它之前的日志。不要把无声、音频忙提示
   和重启当成同一种故障。
 
-要进行可重复验证，请使用 [SD 卡素材制作指南](../firmware/MEDIA_GUIDE_ZH.md)规定的 WAV 配置和测试
+要进行可重复验证，请使用 [SD 卡素材制作指南](../examples/factory/MEDIA_GUIDE_ZH.md)规定的 WAV 配置和测试
 素材。
 
 ## SpecAnalyzer、Recorder、ES7210 或麦克风异常
@@ -162,7 +162,7 @@ python -m esptool --chip esp32s3 --port PORT erase_flash
   是 SD 卡还是显示问题。
 
 准确目录、FFmpeg 命令、`ffprobe` 检查、安全弹出行为和 Recorder 恢复方法见
-[SD 卡素材制作指南](../firmware/MEDIA_GUIDE_ZH.md)。
+[SD 卡素材制作指南](../examples/factory/MEDIA_GUIDE_ZH.md)。
 
 ## Arduino Core、开发板或库冲突
 
@@ -174,7 +174,7 @@ python -m esptool --chip esp32s3 --port PORT erase_flash
 
 ## 使用最少且脱敏的证据请求支持
 
-请按照 [技术支持](../SUPPORT_ZH.md) 提交信息，并且只提供复现第一次故障所需的证据：
+请按照 [技术支持](../README_ZH.md#-支持) 提交信息，并且只提供复现第一次故障所需的证据：
 
 - 准确的开发板型号，以及连接的扩展硬件。
 - 固件文件名或提交版本、框架/工具版本和烧录方式。
