@@ -321,8 +321,8 @@ if ($Offline) {
         # CommandInfo.Source is empty. Resolve it by command name so both the
         # function wrapper and a directly installed idf.py remain supported.
         $idfVersion = (& 'idf.py' --version 2>&1 | Out-String).Trim()
-        if ($LASTEXITCODE -ne 0 -or $idfVersion -ne 'ESP-IDF v5.5.4') {
-            throw "Expected ESP-IDF v5.5.4, received '$idfVersion'"
+        if ($LASTEXITCODE -ne 0 -or $idfVersion -ne 'ESP-IDF v6.1.1') {
+            throw "Expected ESP-IDF v6.1.1, received '$idfVersion'"
         }
         Write-Pass "ESP-IDF command reports $idfVersion"
     } catch {

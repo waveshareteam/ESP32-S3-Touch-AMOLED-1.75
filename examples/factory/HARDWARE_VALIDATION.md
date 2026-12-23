@@ -63,7 +63,7 @@ Expected card layout:
 
 The combined image is written at offset `0x0`, not the application offset:
 
-Activate the configured ESP-IDF v5.5.4 environment, connect the board, and run
+Activate the configured ESP-IDF v6.1.1 environment, connect the board, and run
 the full preflight before flashing:
 
 ```powershell
@@ -72,12 +72,12 @@ $port = 'COMx' # Replace with the board's serial port.
 python -m esptool --chip esp32s3 --port $port --baud 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 16MB --flash_freq 80m 0x0 firmware\ESP32-S3-Touch-AMOLED-1.75_FactoryOnly_20260805.bin
 ```
 
-After flashing, start an ESP-IDF monitor from the configured v5.5.4
+After flashing, start an ESP-IDF monitor from the configured v6.1.1
 environment:
 
 ```powershell
 $port = 'COMx' # Replace with the board's serial port.
-$brookesiaBuildDir = Join-Path $env:TEMP "esp32-s3-touch-amoled-1-75-build-v5.5.4"
+$brookesiaBuildDir = Join-Path $env:TEMP "esp32-s3-touch-amoled-1-75-build-v6.1.1"
 idf.py -C examples\factory -B $brookesiaBuildDir -p $port monitor
 ```
 

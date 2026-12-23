@@ -59,7 +59,7 @@ exFAT。复制脚本会拒绝不支持的文件系统，而且绝不会格式化
 
 合并镜像必须写入 `0x0`，而不是应用程序分区偏移地址。
 
-激活配置好的 ESP-IDF v5.5.4 环境、连接开发板，然后在烧录前运行完整预检：
+激活配置好的 ESP-IDF v6.1.1 环境、连接开发板，然后在烧录前运行完整预检：
 
 ```powershell
 $port = 'COMx' # 替换为开发板串口。
@@ -67,11 +67,11 @@ $port = 'COMx' # 替换为开发板串口。
 python -m esptool --chip esp32s3 --port $port --baud 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 16MB --flash_freq 80m 0x0 firmware\ESP32-S3-Touch-AMOLED-1.75_FactoryOnly_20260805.bin
 ```
 
-烧录完成后，在配置好的 ESP-IDF v5.5.4 环境中启动串口监视器：
+烧录完成后，在配置好的 ESP-IDF v6.1.1 环境中启动串口监视器：
 
 ```powershell
 $port = 'COMx' # 替换为开发板串口。
-$brookesiaBuildDir = Join-Path $env:TEMP "esp32-s3-touch-amoled-1-75-build-v5.5.4"
+$brookesiaBuildDir = Join-Path $env:TEMP "esp32-s3-touch-amoled-1-75-build-v6.1.1"
 idf.py -C examples\factory -B $brookesiaBuildDir -p $port monitor
 ```
 
