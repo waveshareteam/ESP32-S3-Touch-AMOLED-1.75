@@ -10,9 +10,11 @@
     "fqbn": "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB"
   },
   "factory_firmware": { "esp_idf": "v6.1.1" },
+  "board_manager": { "board": "esp32_s3_touch_amoled_1_75" },
   "overrides": {
     "ci_routing": {
       "global_build_patterns": [
+        "examples/common/**",
         "examples/esp-idf/03_esp-brookesia/components/brookesia_core/**",
         "examples/esp-idf/03_esp-brookesia/components/brookesia_app_squareline_demo/**"
       ]
@@ -24,13 +26,6 @@
           "patterns": [
             "examples/factory/components/README.md",
             "examples/factory/components/README_ZH.md"
-          ]
-        },
-        {
-          "category": "embedded_upstream",
-          "patterns": [
-            "examples/esp-idf/03_esp-brookesia/components/esp32_s3_touch_amoled_1_75/README.md",
-            "examples/factory/components/waveshare__esp32_s3_touch_amoled_1_75/README.md"
           ]
         }
       ]
