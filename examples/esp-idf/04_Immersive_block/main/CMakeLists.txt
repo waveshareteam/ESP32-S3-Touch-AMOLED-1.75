@@ -4,7 +4,7 @@ file(GLOB_RECURSE LV_DEMOS_SOURCES ${LV_DEMO_DIR}/*.c)
 idf_component_register(
     SRCS main.c ${LV_DEMOS_SOURCES}
     INCLUDE_DIRS . ${LV_DEMO_DIR}
-    PRIV_REQUIRES driver nvs_flash
+    PRIV_REQUIRES driver nvs_flash amoled_display esp_board_manager gen_bmgr_codes qmi8658
 )
 
 idf_component_get_property(LVGL_LIB lvgl__lvgl COMPONENT_LIB)

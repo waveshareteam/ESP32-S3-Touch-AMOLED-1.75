@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: CC0-1.0
  */
 
-#include "bsp/esp-bsp.h"
+#include "amoled_display.h"
 #include "esp_brookesia.hpp"
 #include "boost/thread.hpp"
 #ifdef ESP_UTILS_LOG_TAG
@@ -22,17 +22,17 @@ constexpr bool EXAMPLE_SHOW_MEM_INFO = false;
 extern "C" void app_main(void)
 {
     ESP_UTILS_LOGI("Display ESP-Brookesia phone demo");
-    ESP_UTILS_CHECK_NULL_EXIT(bsp_display_start(), "Start display failed");
-    ESP_UTILS_CHECK_ERROR_EXIT(bsp_display_backlight_on(), "Turn on display backlight failed");
+    ESP_UTILS_CHECK_NULL_EXIT(amoled_display_start(), "Start display failed");
+    ESP_UTILS_CHECK_ERROR_EXIT(amoled_set_brightness(100), "Turn on display backlight failed");
 
     /* Configure GUI lock */
     LvLock::registerCallbacks([](int timeout_ms) {
-        esp_err_t ret = bsp_display_lock(timeout_ms);
+        esp_err_t ret = esp_lv_adapter_lock(timeout_ms);
         ESP_UTILS_CHECK_FALSE_RETURN(ret == ESP_OK, false, "Lock failed (timeout_ms: %d)", timeout_ms);
 
         return true;
     }, []() {
-        bsp_display_unlock();
+        esp_lv_adapter_unlock();
         return true;
     });
 
