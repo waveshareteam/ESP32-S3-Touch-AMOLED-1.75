@@ -50,10 +50,9 @@ with only an application binary present.
 3. Capture the boot banner and the first panic, watchdog message, or backtrace. Later repetitions of
    the same reset usually add no new information.
 4. For source builds, confirm the documented ESP-IDF version, the project's `sdkconfig.defaults`, and
-   its partition table. Keep `sdkconfig.defaults.v6` enabled for the ESP-Brookesia example on ESP-IDF
-   v6.
+   its partition table. ESP-IDF automatically loads `sdkconfig.defaults.esp32s3` for the Brookesia example.
 
-Do not replace individual Brookesia, LVGL, BSP, or audio components with copies from another board.
+Do not replace individual Brookesia, LVGL, board adapter, or audio components with copies from another board.
 Display locks, task stacks, audio ownership, and memory configuration are board/project-specific.
 
 ## Blank, White, Partially Updated, or Corrupted Display
@@ -61,7 +60,7 @@ Display locks, task stacks, audio ownership, and memory configuration are board/
 - Confirm the firmware targets the 466 × 466 CO5300 QSPI AMOLED on this exact board.
 - Reset once after flashing and use a stable USB power source.
 - Flash the entire combined image instead of only the application binary.
-- Do not mix display initialization, LVGL configuration, cache/flush callbacks, or BSP files from a
+- Do not mix display initialization, LVGL configuration, cache/flush callbacks, or board adapter files from a
   different display or framework build.
 - Compare with `02_lvgl_demo_v9`. If that example is correct but Brookesia is not, record which boot
   stage or application first introduces stale/blank regions.
@@ -144,7 +143,7 @@ all reports.
   external speaker is connected correctly.
 - Close VideoPlayer and AIChats before retesting. Only one application may own the shared speaker
   path at a time.
-- The board playback path uses ES8311 and the PA-enable signal on GPIO46. The BSP audio service should
+- The board playback path uses ES8311 and the PA-enable signal on GPIO46. The board adapter audio service should
   configure both; do not permanently force the PA on or bypass its ownership/lifecycle handling.
 - Compare with Arduino `08_ES8311`. If that example works, preserve its board-specific I2S/codec path
   when diagnosing the factory application.
@@ -152,7 +151,7 @@ all reports.
   before it. Do not treat silence, an audio-busy message, and a reboot as the same failure.
 
 For predictable validation, use the WAV profile and test fixtures documented in the
-[SD-card Media Guide](../firmware/MEDIA_GUIDE.md).
+[SD-card Media Guide](../examples/factory/MEDIA_GUIDE.md).
 
 ## SpecAnalyzer, Recorder, ES7210, or Microphones Fail
 
@@ -186,7 +185,7 @@ For predictable validation, use the WAV profile and test fixtures documented in 
 - If playback stutters, use 320 × 240 at 10 fps, reduce per-frame JPEG size, and test with the supplied
   synthetic AVI before blaming the card or display.
 
-See the [SD-card Media Guide](../firmware/MEDIA_GUIDE.md) for exact directories, FFmpeg recipes,
+See the [SD-card Media Guide](../examples/factory/MEDIA_GUIDE.md) for exact directories, FFmpeg recipes,
 `ffprobe` checks, safe-eject behavior, and Recorder recovery.
 
 ## Arduino Core, Board, or Library Conflicts
@@ -203,7 +202,7 @@ See the [SD-card Media Guide](../firmware/MEDIA_GUIDE.md) for exact directories,
 
 ## Request Support with Minimal, Redacted Evidence
 
-Follow [SUPPORT.md](../SUPPORT.md) and include only the evidence needed to reproduce the first
+Follow [the support guidance](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75/issues/new/choose) and include only the evidence needed to reproduce the first
 failure:
 
 - Exact board variant and any connected expansion hardware.

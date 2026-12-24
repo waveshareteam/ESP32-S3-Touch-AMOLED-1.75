@@ -1,45 +1,29 @@
-# Immersive Block
+# 04_Immersive_block
 
-> [简体中文](README_ZH.md)
+[English](README.md) | [简体中文](README_ZH.md)
 
-This ESP-IDF example renders a motion-controlled falling-block scene on the
-ESP32-S3-Touch-AMOLED-1.75.
+## What It Does
 
-## Hardware
+Use QMI8658 motion data to move shapes on an LVGL 9 canvas.
 
-- ESP32-S3-Touch-AMOLED-1.75
-- QSPI AMOLED display
-- Capacitive touch
-- QMI8658 IMU
+## Hardware Required
 
-Tilting the board controls the scene. The example initializes the board display and I2C bus, reads the
-QMI8658, and updates the LVGL interface from a dedicated application task.
+ESP32-S3-Touch-AMOLED-1.75 development board.
 
-## Supported Versions
+## How to Run
 
-- ESP-IDF `v5.5.5`
-- ESP-IDF `v6.0.2`
-- Target `esp32s3`
-
-## Build And Flash
-
-From the repository root with ESP-IDF activated:
+Activate ESP-IDF v6.1.1 and run the following in this directory.
 
 ```bash
-idf.py -C examples/esp-idf/04_Immersive_block \
-  -B build/04_Immersive_block \
-  set-target esp32s3 build
-
-idf.py -C examples/esp-idf/04_Immersive_block \
-  -B build/04_Immersive_block \
-  -p PORT flash monitor
+python -m pip install --upgrade esp-bmgr-assist
+idf.py bmgr -b esp32_s3_touch_amoled_1_75
+idf.py set-target esp32s3 build flash monitor
 ```
 
-## Runtime Notes
+## Expected Result
 
-Display updates use bounded lock waits and a fixed frame delay. Long rendering operations yield to
-system tasks, and the amount of work performed per frame is capped. Keep these scheduling safeguards
-when changing animation density or adding effects; unbounded rendering can trigger the task watchdog.
+Keep the board level during startup. After calibration, tilt it to move the shapes.
 
-For a prebuilt image, use the matching `04_Immersive_block` package from the GitHub Release and flash
-its combined binary at `0x0`.
+## Troubleshooting
+
+If the shapes drift at rest, restart on a stable, level surface and wait for calibration to finish.

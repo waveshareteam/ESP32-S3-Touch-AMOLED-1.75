@@ -7,20 +7,21 @@
 #include "esp_check.h"
 #include "esp_memory_utils.h"
 #include "lvgl.h"
-#include "bsp/esp-bsp.h"
-#include "bsp/display.h"
+#include "amoled_display.h"
 #include "lv_demos.h"
 
 void app_main(void)
 {
 
-    bsp_display_start();
+    if (!amoled_display_start()) {
+        return;
+    }
 
-    bsp_display_lock(-1);
+    esp_lv_adapter_lock(-1);
 
     // lv_demo_music();
     lv_demo_benchmark();
     // lv_demo_widgets();
 
-    bsp_display_unlock();
+    esp_lv_adapter_unlock();
 }

@@ -5,9 +5,13 @@
 #include "freertos/queue.h"
 #include "esp_log.h"
 #include "esp_err.h"
+#include "esp_check.h"
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "sdkconfig.h"
+#include "esp_board_periph.h"
+#include "esp_board_device.h"
+#include "gen_board_device_custom.h"
 
 #define TAG "main"
 
@@ -15,10 +19,6 @@
 #define PMU_INPUT_PIN (gpio_num_t) CONFIG_PMU_INTERRUPT_PIN
 #define PMU_INPUT_PIN_SEL (1ULL << PMU_INPUT_PIN)
 
-#define I2C_MASTER_NUM (i2c_port_num_t) CONFIG_I2C_MASTER_PORT_NUM
-#define I2C_MASTER_FREQ_HZ CONFIG_I2C_MASTER_FREQUENCY
-#define I2C_MASTER_SDA_IO (gpio_num_t) CONFIG_PMU_I2C_SDA
-#define I2C_MASTER_SCL_IO (gpio_num_t) CONFIG_PMU_I2C_SCL
 #define I2C_MASTER_TIMEOUT_MS 1000
 
 static i2c_master_bus_handle_t i2c_bus_handle = NULL;
@@ -35,24 +35,27 @@ static void IRAM_ATTR pmu_irq_handler(void *arg) {
     xQueueSendFromISR(gpio_evt_queue, &gpio_num, NULL);
 }
 
-// I2C init with new API
+// Keep the XPowers probe and rail sequence. The board's automatic power
+// initializer would program the charge profile before PMU.begin().
 esp_err_t i2c_init() {
-    i2c_master_bus_config_t bus_config = {};
-    bus_config.i2c_port = I2C_MASTER_NUM;
-    bus_config.sda_io_num = I2C_MASTER_SDA_IO;
-    bus_config.scl_io_num = I2C_MASTER_SCL_IO;
-    bus_config.clk_source = I2C_CLK_SRC_DEFAULT;
+    void *cfg = nullptr;
+    ESP_RETURN_ON_ERROR(esp_board_device_get_config("axp2101_power_manager", &cfg), TAG, "PMU config");
+    auto *pmu = static_cast<const dev_custom_axp2101_power_manager_config_t *>(cfg);
+    ESP_RETURN_ON_ERROR(esp_board_periph_get_config(pmu->peripheral_name, &cfg), TAG, "I2C config");
 
-    i2c_new_master_bus(&bus_config, &i2c_bus_handle);
-
-    i2c_device_config_t dev_config = {};
-    dev_config.dev_addr_length = I2C_ADDR_BIT_LEN_7;
-    dev_config.device_address = 0x34;
-    dev_config.scl_speed_hz = I2C_MASTER_FREQ_HZ;
-
-    i2c_master_bus_add_device(i2c_bus_handle, &dev_config, &pmu_dev_handle);
-
-    return ESP_OK;
+    // This standalone example uses port 0, unlike the GUI projects on port 1.
+    auto bus = *static_cast<const i2c_master_bus_config_t *>(cfg);
+    bus.i2c_port = static_cast<i2c_port_num_t>(CONFIG_I2C_MASTER_PORT_NUM);
+    ESP_RETURN_ON_ERROR(esp_board_periph_override_config(pmu->peripheral_name, &bus, sizeof(bus)),
+                        TAG, "Select I2C port");
+    void *handle = nullptr;
+    ESP_RETURN_ON_ERROR(esp_board_periph_ref_handle(pmu->peripheral_name, &handle), TAG, "Start I2C");
+    i2c_bus_handle = static_cast<i2c_master_bus_handle_t>(handle);
+    i2c_device_config_t device = {};
+    device.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+    device.device_address = pmu->i2c_addr;
+    device.scl_speed_hz = pmu->frequency;
+    return i2c_master_bus_add_device(i2c_bus_handle, &device, &pmu_dev_handle);
 }
 
 // PMU read function using new API

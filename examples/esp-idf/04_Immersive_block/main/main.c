@@ -8,8 +8,7 @@
 #include "esp_log.h"
 #include "esp_err.h"
 #include "lvgl.h"
-#include "bsp/esp-bsp.h"
-#include "bsp/display.h"
+#include "amoled_display.h"
 #include "driver/gpio.h"
 
 /* qmi8658.h defines M_PI; IDF v6 picolibc already provides it. */
@@ -17,7 +16,9 @@
 #undef M_PI
 #endif
 #include "qmi8658.h"
-i2c_master_bus_handle_t bus_handle;
+#include "esp_board_device.h"
+#include "esp_board_periph.h"
+#include "periph_gpio.h"
 static const char *TAG = "gyro_shapes";
 
 typedef enum {
@@ -56,8 +57,8 @@ static float accel_bias_x = 0.0f;
 static float accel_bias_y = 0.0f;
 static bool calibration_done = false;
 static volatile bool recalibration_requested = false;
-static int display_width = BSP_LCD_H_RES;
-static int display_height = BSP_LCD_V_RES;
+static int display_width = AMOLED_WIDTH;
+static int display_height = AMOLED_HEIGHT;
 static Shape shapes[MAX_SHAPES];
 static int shape_count = 0;
 
@@ -353,14 +354,14 @@ static void shapes_update_task(void *arg) {
     qmi8658_dev_t *dev = (qmi8658_dev_t *)arg;
     qmi8658_data_t data;
     if (display_width <= 0 || display_height <= 0) {
-        display_width = BSP_LCD_H_RES;
-        display_height = BSP_LCD_V_RES;
+        display_width = AMOLED_WIDTH;
+        display_height = AMOLED_HEIGHT;
     }
 
     while (shape_count == 0) {
-        if (bsp_display_lock(DISPLAY_LOCK_TIMEOUT_MS) == ESP_OK) {
+        if (esp_lv_adapter_lock(DISPLAY_LOCK_TIMEOUT_MS) == ESP_OK) {
             generate_random_shapes();
-            bsp_display_unlock();
+            esp_lv_adapter_unlock();
         } else {
             ESP_LOGW(TAG, "Waiting for display lock before initial shape generation");
         }
@@ -398,7 +399,7 @@ static void shapes_update_task(void *arg) {
                     continue;
                 }
                 
-                if (bsp_display_lock(DISPLAY_LOCK_TIMEOUT_MS) != ESP_OK) {
+                if (esp_lv_adapter_lock(DISPLAY_LOCK_TIMEOUT_MS) != ESP_OK) {
                     ESP_LOGW(TAG, "Skipping shape update because display lock timed out");
                     vTaskDelay(pdMS_TO_TICKS(TASK_DELAY_MS));
                     continue;
@@ -437,7 +438,7 @@ static void shapes_update_task(void *arg) {
                     }
                 }
                 
-                bsp_display_unlock();
+                esp_lv_adapter_unlock();
             }
         }
         vTaskDelay(pdMS_TO_TICKS(TASK_DELAY_MS));
@@ -449,19 +450,15 @@ static void IRAM_ATTR button_isr_handler(void* arg) {
 }
 
 void init_calibration_button() {
-    const int CALIB_BUTTON_GPIO = GPIO_NUM_0;
-    
-    gpio_config_t io_conf = {
-        .pin_bit_mask = (1ULL << CALIB_BUTTON_GPIO),
-        .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_ENABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_NEGEDGE
-    };
-    gpio_config(&io_conf);
-    
+    void *config = NULL;
+    ESP_ERROR_CHECK(esp_board_periph_get_config("gpio_boot", &config));
+    periph_gpio_config_t boot = *(const periph_gpio_config_t *)config;
+    // This example recalibrates on a falling edge, not a debounced click.
+    boot.gpio_config.intr_type = GPIO_INTR_NEGEDGE;
+    ESP_ERROR_CHECK(esp_board_periph_override_config("gpio_boot", &boot, sizeof(boot)));
+    ESP_ERROR_CHECK(esp_board_periph_init("gpio_boot"));
     gpio_install_isr_service(0);
-    gpio_isr_handler_add(CALIB_BUTTON_GPIO, button_isr_handler, NULL);
+    ESP_ERROR_CHECK(gpio_isr_handler_add(boot.gpio_num, button_isr_handler, NULL));
 }
 
 void app_main(void) {
@@ -472,32 +469,27 @@ void app_main(void) {
     }
     ESP_ERROR_CHECK(ret);
 
-    if (bsp_display_start() == NULL) {
+    if (amoled_display_start() == NULL) {
         ESP_LOGE(TAG, "Failed to start display");
         return;
     }
-    bsp_display_backlight_on();
-    display_width = BSP_LCD_H_RES;
-    display_height = BSP_LCD_V_RES;
+    amoled_set_brightness(100);
+    display_width = AMOLED_WIDTH;
+    display_height = AMOLED_HEIGHT;
 
-    if (bsp_display_lock(DISPLAY_LOCK_TIMEOUT_MS) == ESP_OK) {
+    if (esp_lv_adapter_lock(DISPLAY_LOCK_TIMEOUT_MS) == ESP_OK) {
         lv_obj_t *calib_label = lv_label_create(lv_screen_active());
         lv_label_set_text(calib_label, "Press BOOT to recalibrate");
         lv_obj_align(calib_label, LV_ALIGN_BOTTOM_MID, 0, -10);
-        bsp_display_unlock();
+        esp_lv_adapter_unlock();
     } else {
         ESP_LOGW(TAG, "Unable to create calibration label because display lock timed out");
     }
 
-    bus_handle = bsp_i2c_get_handle();
-    qmi8658_dev_t *dev = malloc(sizeof(qmi8658_dev_t));
-    ESP_ERROR_CHECK(qmi8658_init(dev, bus_handle, QMI8658_ADDRESS_HIGH));
-
-    qmi8658_set_accel_range(dev, QMI8658_ACCEL_RANGE_8G);
-    qmi8658_set_accel_odr(dev, QMI8658_ACCEL_ODR_500HZ);
-    qmi8658_set_accel_unit_mps2(dev, true);
-    
-    qmi8658_write_register(dev, QMI8658_CTRL5, 0x03);
+    void *handle = NULL;
+    ESP_ERROR_CHECK(esp_board_device_init("imu_qmi8658"));
+    ESP_ERROR_CHECK(esp_board_device_get_handle("imu_qmi8658", &handle));
+    qmi8658_dev_t *dev = handle;
 
     init_calibration_button();
 
@@ -516,6 +508,6 @@ void app_main(void) {
     );
     if (task_ret != pdPASS) {
         ESP_LOGE(TAG, "Failed to create shapes update task");
-        free(dev);
+        esp_board_device_deinit("imu_qmi8658");
     }
 }

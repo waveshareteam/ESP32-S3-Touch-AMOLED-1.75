@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/waveshareteam/esp32-repo-template/v1/schema/product.schema.json",
+  "product": "ESP32-S3-Touch-AMOLED-1.75",
+  "product_url": "https://www.waveshare.com/product/esp32-s3-touch-amoled-1.75.htm",
+  "tier": 0,
+  "target": "esp32s3",
+  "esp_idf": { "versions": ["v6.1.1"] },
+  "arduino": {
+    "core": "3.3.10",
+    "fqbn": "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB"
+  },
+  "factory_firmware": { "esp_idf": "v6.1.1" },
+  "board_manager": { "board": "esp32_s3_touch_amoled_1_75" },
+  "overrides": {
+    "ci_routing": {
+      "global_build_patterns": [
+        "examples/common/**",
+        "examples/esp-idf/03_esp-brookesia/components/brookesia_core/**",
+        "examples/esp-idf/03_esp-brookesia/components/brookesia_app_squareline_demo/**"
+      ]
+    },
+    "markdown_audit": {
+      "classification_rules": [
+        {
+          "category": "first_party_maintainer",
+          "patterns": [
+            "examples/factory/components/README.md",
+            "examples/factory/components/README_ZH.md"
+          ]
+        }
+      ]
+    }
+  }
+}
