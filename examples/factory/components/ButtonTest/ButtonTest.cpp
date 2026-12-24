@@ -9,7 +9,10 @@
 #include <algorithm>
 #include <memory>
 
-#include "bsp/esp-bsp.h"
+#include "esp_board_device.h"
+#include "esp_board_periph.h"
+#include "dev_gpio_expander.h"
+#include "periph_gpio.h"
 #include "esp_brookesia.hpp"
 #include "esp_err.h"
 #include "esp_lib_utils.h"
@@ -143,6 +146,14 @@ bool ButtonTest::deinit()
 {
     stopWorker();
     releaseUi();
+    if (_expander) {
+        esp_board_device_deinit("gpio_expander");
+        _expander = nullptr;
+    }
+    if (_boot_gpio != GPIO_NUM_NC) {
+        esp_board_periph_unref_handle("gpio_boot");
+        _boot_gpio = GPIO_NUM_NC;
+    }
     return true;
 }
 
@@ -165,7 +176,6 @@ bool ButtonTest::run()
     _boot_level.store(-1);
     _pwr_passed.store(false);
     _boot_passed.store(false);
-    _expander = nullptr;
     _pwr_configured = false;
     _boot_configured = false;
     updateUi();
@@ -224,38 +234,32 @@ bool ButtonTest::resume()
 
 bool ButtonTest::configureBootInput()
 {
-    const gpio_config_t config = {
-        .pin_bit_mask = 1ULL << BOOT_GPIO,
-        .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_ENABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    const esp_err_t result = gpio_config(&config);
-    if (result != ESP_OK) {
-        ESP_UTILS_LOGE("Configure BOOT GPIO0 failed: %s", esp_err_to_name(result));
-        return false;
+    if (_boot_gpio == GPIO_NUM_NC) {
+        void *handle = nullptr;
+        if (esp_board_periph_ref_handle("gpio_boot", &handle) != ESP_OK) {
+            return false;
+        }
+        _boot_gpio = static_cast<periph_gpio_handle_t *>(handle)->gpio_num;
     }
     return true;
 }
 
 bool ButtonTest::configurePwrInput()
 {
-    const esp_err_t init_result = bsp_io_expander_try_init(&_expander);
-    if (init_result != ESP_OK) {
-        ESP_UTILS_LOGE(
-            "Initialize TCA9554 for PWR EXIO4 failed: %s",
-            esp_err_to_name(init_result)
-        );
-        return false;
-    }
-
-    const esp_err_t result = esp_io_expander_set_dir(
-        _expander, PWR_EXIO_MASK, IO_EXPANDER_INPUT
-    );
-    if (result != ESP_OK) {
-        ESP_UTILS_LOGE("Configure PWR EXIO4 input failed: %s", esp_err_to_name(result));
-        return false;
+    if (_expander == nullptr) {
+        void *cfg = nullptr;
+        if (esp_board_device_get_config("gpio_expander", &cfg) != ESP_OK ||
+            esp_board_device_init("gpio_expander") != ESP_OK) {
+            return false;
+        }
+        void *handle = nullptr;
+        if (esp_board_device_get_handle("gpio_expander", &handle) != ESP_OK) {
+            esp_board_device_deinit("gpio_expander");
+            return false;
+        }
+        // dev_gpio_expander stores a pointer to the driver's opaque handle.
+        _expander = *static_cast<esp_io_expander_handle_t *>(handle);
+        _pwr_mask = static_cast<const dev_io_expander_config_t *>(cfg)->input_io_mask;
     }
     return true;
 }
@@ -488,16 +492,16 @@ void ButtonTest::workerLoop()
         if (_pwr_configured && _expander != nullptr) {
             uint32_t levels = 0;
             const esp_err_t result = esp_io_expander_get_level(
-                _expander, PWR_EXIO_MASK, &levels
+                _expander, _pwr_mask, &levels
             );
             if (result == ESP_OK) {
-                pwr_level = (levels & PWR_EXIO_MASK) != 0 ? 1 : 0;
+                pwr_level = (levels & _pwr_mask) != 0 ? 1 : 0;
             } else if (previous_pwr_level != -1) {
                 ESP_UTILS_LOGE("Read PWR EXIO4 failed: %s", esp_err_to_name(result));
             }
         }
 
-        const int boot_level = _boot_configured ? gpio_get_level(BOOT_GPIO) : -1;
+        const int boot_level = _boot_configured ? gpio_get_level(_boot_gpio) : -1;
         _pwr_level.store(pwr_level);
         _boot_level.store(boot_level);
 

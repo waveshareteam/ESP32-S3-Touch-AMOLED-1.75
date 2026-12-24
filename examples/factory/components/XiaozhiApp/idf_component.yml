@@ -1,6 +1,7 @@
 version: 0.7.0
 dependencies:
   brookesia_core:
+    override_path: "../../../esp-idf/03_esp-brookesia/components/brookesia_core"
     public: true
 
   espressif/esp_xiaozhi:

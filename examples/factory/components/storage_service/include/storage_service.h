@@ -15,6 +15,7 @@
 extern "C" {
 #endif
 
+#define STORAGE_SERVICE_SPIFFS_PATH "/spiffs"
 #define STORAGE_SERVICE_MOUNT_POINT "/sdcard"
 
 typedef enum {

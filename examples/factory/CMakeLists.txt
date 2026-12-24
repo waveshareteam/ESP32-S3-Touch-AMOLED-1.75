@@ -4,6 +4,8 @@ cmake_minimum_required(VERSION 3.16)
 # example.  The firmware keeps only its product-specific applications here so
 # the large framework sources are not duplicated in the repository.
 set(EXTRA_COMPONENT_DIRS
+    "${CMAKE_CURRENT_LIST_DIR}/../common/amoled_display"
+    "${CMAKE_CURRENT_LIST_DIR}/../common/amoled_audio"
     "${CMAKE_CURRENT_LIST_DIR}/../../examples/esp-idf/03_esp-brookesia/components/brookesia_core"
     "${CMAKE_CURRENT_LIST_DIR}/../../examples/esp-idf/03_esp-brookesia/components/brookesia_app_squareline_demo"
 )

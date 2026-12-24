@@ -11,7 +11,9 @@
 #include <cstdint>
 #include <memory>
 
-#include "bsp/esp-bsp.h"
+#include "esp_board_device.h"
+#include "esp_board_periph.h"
+#include "periph_gpio.h"
 #include "esp_brookesia.hpp"
 #include "esp_err.h"
 #include "esp_lib_utils.h"
@@ -53,31 +55,20 @@ bool Gravitysphere::init()
 {
     ESP_UTILS_LOGI("Initializing the QMI8658 motion sensor");
 
-    const i2c_master_bus_handle_t bus = bsp_i2c_get_handle();
-    ESP_UTILS_CHECK_NULL_RETURN(bus, false, "Get board I2C bus failed");
-
-    esp_err_t result = qmi8658_init(&_imu, bus, QMI8658_ADDRESS_HIGH);
+    esp_err_t result = esp_board_device_init("imu_qmi8658");
     ESP_UTILS_CHECK_ERROR_RETURN(result, false, "Initialize QMI8658 failed");
-
-    result = qmi8658_set_accel_range(&_imu, QMI8658_ACCEL_RANGE_8G);
-    ESP_UTILS_CHECK_ERROR_RETURN(result, false, "Set QMI8658 accelerometer range failed");
-    result = qmi8658_set_accel_odr(&_imu, QMI8658_ACCEL_ODR_500HZ);
-    ESP_UTILS_CHECK_ERROR_RETURN(result, false, "Set QMI8658 accelerometer rate failed");
-    // qmi8658 v2.0.0 exposes unit selection as a void setter.
-    qmi8658_set_accel_unit_mps2(&_imu, true);
-    result = qmi8658_write_register(&_imu, QMI8658_CTRL5, 0x03);
-    ESP_UTILS_CHECK_ERROR_RETURN(result, false, "Configure QMI8658 filtering failed");
-
-    const gpio_config_t button_config = {
-        .pin_bit_mask = 1ULL << CALIBRATION_BUTTON_GPIO,
-        .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_ENABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    result = gpio_config(&button_config);
-    ESP_UTILS_CHECK_ERROR_RETURN(result, false, "Configure calibration button failed");
-
+    void *imu = nullptr;
+    void *boot = nullptr;
+    result = esp_board_device_get_handle("imu_qmi8658", &imu);
+    if (result == ESP_OK) {
+        result = esp_board_periph_ref_handle("gpio_boot", &boot);
+    }
+    if (result != ESP_OK) {
+        esp_board_device_deinit("imu_qmi8658");
+        return false;
+    }
+    _imu = static_cast<qmi8658_dev_t *>(imu);
+    _calibration_gpio = static_cast<periph_gpio_handle_t *>(boot)->gpio_num;
     _imu_initialized = true;
     return true;
 }
@@ -86,6 +77,11 @@ bool Gravitysphere::deinit()
 {
     stopWorker();
     releaseUi();
+    if (_imu_initialized) {
+        esp_board_periph_unref_handle("gpio_boot");
+        esp_board_device_deinit("imu_qmi8658");
+        _imu = nullptr;
+    }
     _imu_initialized = false;
     return true;
 }
@@ -394,7 +390,7 @@ void Gravitysphere::workerLoop()
             continue;
         }
 
-        const bool button_pressed = gpio_get_level(CALIBRATION_BUTTON_GPIO) == 0;
+        const bool button_pressed = gpio_get_level(_calibration_gpio) == 0;
         if (button_pressed && !_button_was_pressed) {
             _recalibration_requested.store(true);
         }
@@ -419,8 +415,8 @@ void Gravitysphere::workerLoop()
 
         bool data_ready = false;
         qmi8658_data_t data = {};
-        const esp_err_t ready_result = qmi8658_is_data_ready(&_imu, &data_ready);
-        if (ready_result == ESP_OK && data_ready && qmi8658_read_sensor_data(&_imu, &data) == ESP_OK) {
+        const esp_err_t ready_result = qmi8658_is_data_ready(_imu, &data_ready);
+        if (ready_result == ESP_OK && data_ready && qmi8658_read_sensor_data(_imu, &data) == ESP_OK) {
             data.accelX -= _accel_bias_x;
             data.accelY -= _accel_bias_y;
             if (std::fabs(data.accelX) < CALIBRATION_DEADZONE) {
@@ -469,7 +465,7 @@ bool Gravitysphere::performLevelCalibration()
             }
 
             qmi8658_data_t data = {};
-            if (qmi8658_read_sensor_data(&_imu, &data) == ESP_OK) {
+            if (qmi8658_read_sensor_data(_imu, &data) == ESP_OK) {
                 sum_x += data.accelX;
                 sum_y += data.accelY;
                 min_x = std::min(min_x, data.accelX);

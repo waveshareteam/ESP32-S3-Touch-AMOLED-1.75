@@ -94,8 +94,8 @@ private:
     lv_obj_t *_warning_label = nullptr;
     lv_timer_t *_ui_timer = nullptr;
 
-    static constexpr gpio_num_t BOOT_GPIO = GPIO_NUM_0;
-    static constexpr uint32_t PWR_EXIO_MASK = IO_EXPANDER_PIN_NUM_4;
+    gpio_num_t _boot_gpio = GPIO_NUM_NC;
+    uint32_t _pwr_mask = 0;
     static constexpr int SAMPLE_PERIOD_MS = 50;
     static constexpr int UI_PERIOD_MS = 100;
     static constexpr int INPUT_RETRY_PERIOD_MS = 1000;

@@ -16,13 +16,11 @@
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
-#include "driver/i2c.h"
 #include "driver/i2s_std.h"
 #include "driver/gpio.h"
-#include "driver/ledc.h"
 #include "freertos/FreeRTOS.h"
 
-#include "bsp/esp-bsp.h"
+#include "amoled_audio.h"
 #include "bsp_board_extra.h"
 
 static const char *TAG = "bsp_extra_board";
@@ -241,7 +239,7 @@ esp_err_t bsp_extra_codec_set_fs(uint32_t rate, uint32_t bits_cfg, i2s_slot_mode
 
     ESP_LOGI(TAG, "Playback ready: ES8311 %lu Hz/%lu-bit/%dch, PA GPIO%d=%d",
              (unsigned long)rate, (unsigned long)bits_cfg, (int)ch,
-             (int)BSP_POWER_AMP_IO, bsp_extra_codec_pa_is_enabled());
+             (int)amoled_audio_pa_pin(), bsp_extra_codec_pa_is_enabled());
     return ESP_OK;
 }
 
@@ -300,7 +298,7 @@ esp_err_t bsp_extra_codec_set_voice_fs(uint32_t rate, uint32_t bits_cfg,
              "Voice ready: ES8311+ES7210 %lu Hz/%lu-bit, slots=0x%x, mics=0x%x, PA GPIO%d=%d",
              (unsigned long)rate, (unsigned long)bits_cfg,
              (unsigned int)record_tdm_slot_mask, (unsigned int)record_mic_gain_mask,
-             (int)BSP_POWER_AMP_IO, bsp_extra_codec_pa_is_enabled());
+             (int)amoled_audio_pa_pin(), bsp_extra_codec_pa_is_enabled());
     return ESP_OK;
 }
 
@@ -310,12 +308,15 @@ bool bsp_extra_codec_pa_is_enabled(void)
      * that gpio_get_level() always returns 0 while the input path is disabled,
      * even when the output latch is high. Enabling the input buffer preserves
      * the output driver and lets this diagnostic read the physical pad level. */
-    esp_err_t ret = gpio_input_enable(BSP_POWER_AMP_IO);
+    if (amoled_audio_pa_pin() == GPIO_NUM_NC) {
+        return false;
+    }
+    esp_err_t ret = gpio_input_enable(amoled_audio_pa_pin());
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "Enable PA GPIO input sensing failed: %s", esp_err_to_name(ret));
         return false;
     }
-    return gpio_get_level(BSP_POWER_AMP_IO) != 0;
+    return gpio_get_level(amoled_audio_pa_pin()) != 0;
 }
 
 esp_err_t bsp_extra_codec_volume_set(int volume, int *volume_set)
@@ -359,7 +360,7 @@ esp_err_t bsp_extra_codec_dev_stop(void)
     }
 
     if (play_dev_handle) {
-        ESP_LOGI(TAG, "Audio stopped: PA GPIO%d=%d", (int)BSP_POWER_AMP_IO,
+        ESP_LOGI(TAG, "Audio stopped: PA GPIO%d=%d", (int)amoled_audio_pa_pin(),
                  bsp_extra_codec_pa_is_enabled());
     }
     return ret;
@@ -376,22 +377,9 @@ esp_err_t bsp_extra_codec_init(void)
         return ESP_OK;
     }
 
-    esp_err_t ret = bsp_audio_init_voice_24k();
+    esp_err_t ret = amoled_audio_init(AMOLED_AUDIO_FACTORY, &play_dev_handle, &record_dev_handle);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "Initialize mixed STD/TDM audio bus failed: %s", esp_err_to_name(ret));
         return ret;
-    }
-
-    play_dev_handle = bsp_audio_codec_speaker_init();
-    if (!play_dev_handle) {
-        ret = ESP_FAIL;
-        goto cleanup;
-    }
-
-    record_dev_handle = bsp_audio_codec_microphone_init();
-    if (!record_dev_handle) {
-        ret = ESP_FAIL;
-        goto cleanup;
     }
 
     ret = bsp_extra_codec_set_fs(
@@ -407,7 +395,7 @@ esp_err_t bsp_extra_codec_init(void)
     return ESP_OK;
 
 cleanup:
-    (void)bsp_audio_deinit();
+    amoled_audio_deinit();
     play_dev_handle = NULL;
     record_dev_handle = NULL;
     return ret;

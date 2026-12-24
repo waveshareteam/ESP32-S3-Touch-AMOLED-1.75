@@ -3,7 +3,7 @@ idf_component_register(
     INCLUDE_DIRS "include"
     REQUIRES
         brookesia_core
-        esp32_s3_touch_amoled_1_75
+        esp_board_manager gen_bmgr_codes
         esp_driver_i2c
         esp_event
         esp_netif

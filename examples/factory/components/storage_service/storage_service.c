@@ -13,7 +13,9 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "bsp/esp-bsp.h"
+#include "esp_board_device.h"
+#include "dev_fs_fat.h"
+#include "esp_check.h"
 #include "esp_crc.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -36,6 +38,7 @@ static storage_service_state_t s_state = STORAGE_SERVICE_STATE_UNINITIALIZED;
 static esp_err_t s_last_error = ESP_OK;
 static uint32_t s_generation;
 static uint32_t s_active_leases;
+static sdmmc_card_t *s_card;
 static bool s_volume_mounted;
 static bool s_benchmark_active;
 static bool s_safe_ejected;
@@ -66,23 +69,23 @@ static void clear_card_details(storage_service_info_t *info)
 static esp_err_t populate_card_details_locked(storage_service_info_t *info)
 {
     clear_card_details(info);
-    if (!s_volume_mounted || bsp_sdcard == NULL) {
+    if (!s_volume_mounted || s_card == NULL) {
         return ESP_ERR_INVALID_STATE;
     }
 
-    strlcpy(info->card_name, bsp_sdcard->cid.name, sizeof(info->card_name));
+    strlcpy(info->card_name, s_card->cid.name, sizeof(info->card_name));
     info->capacity_bytes =
-        (uint64_t)bsp_sdcard->csd.capacity * (uint64_t)bsp_sdcard->csd.sector_size;
-    if (bsp_sdcard->host.get_bus_width != NULL) {
-        const size_t width = bsp_sdcard->host.get_bus_width(bsp_sdcard->host.slot);
+        (uint64_t)s_card->csd.capacity * (uint64_t)s_card->csd.sector_size;
+    if (s_card->host.get_bus_width != NULL) {
+        const size_t width = s_card->host.get_bus_width(s_card->host.slot);
         info->bus_width = width <= UINT32_MAX ? (uint32_t)width : 0;
     }
     if (info->bus_width == 0) {
-        info->bus_width = 1U << bsp_sdcard->log_bus_width;
+        info->bus_width = 1U << s_card->log_bus_width;
     }
-    info->frequency_khz = bsp_sdcard->real_freq_khz > 0
-                              ? (uint32_t)bsp_sdcard->real_freq_khz
-                              : bsp_sdcard->max_freq_khz;
+    info->frequency_khz = s_card->real_freq_khz > 0
+                              ? (uint32_t)s_card->real_freq_khz
+                              : s_card->max_freq_khz;
 
     uint64_t filesystem_total = 0;
     uint64_t filesystem_free = 0;
@@ -97,11 +100,11 @@ static esp_err_t populate_card_details_locked(storage_service_info_t *info)
 
 static esp_err_t probe_card_locked(void)
 {
-    if (!s_volume_mounted || bsp_sdcard == NULL) {
+    if (!s_volume_mounted || s_card == NULL) {
         return ESP_ERR_INVALID_STATE;
     }
 
-    esp_err_t result = sdmmc_get_status(bsp_sdcard);
+    esp_err_t result = sdmmc_get_status(s_card);
     if (result != ESP_OK) {
         return result;
     }
@@ -122,8 +125,9 @@ static esp_err_t unmount_locked(void)
     }
 
     s_state = STORAGE_SERVICE_STATE_EJECTING;
-    const esp_err_t result = bsp_sdcard_unmount();
+    const esp_err_t result = esp_vfs_fat_sdcard_unmount(STORAGE_SERVICE_MOUNT_POINT, s_card);
     if (result == ESP_OK || result == ESP_ERR_INVALID_STATE) {
+        s_card = NULL;
         s_volume_mounted = false;
         s_state = STORAGE_SERVICE_STATE_UNMOUNTED;
         s_last_error = ESP_OK;
@@ -134,6 +138,34 @@ static esp_err_t unmount_locked(void)
     s_state = STORAGE_SERVICE_STATE_ERROR;
     s_last_error = result;
     return result;
+}
+
+// The storage service must observe unmount errors and own the card until
+// the last lease closes. Use the generated SDMMC descriptor with that lifecycle.
+static esp_err_t mount_card(void)
+{
+    void *config = NULL;
+    ESP_RETURN_ON_ERROR(esp_board_device_get_config("fs_sdcard", &config), TAG, "SD config");
+    const dev_fs_fat_config_t *fs = config;
+    const dev_fs_fat_sdmmc_sub_config_t *sd = &fs->sub_cfg.sdmmc;
+    ESP_RETURN_ON_FALSE(strcmp(fs->mount_point, STORAGE_SERVICE_MOUNT_POINT) == 0,
+                        ESP_ERR_INVALID_ARG, TAG, "Unexpected SD mount point");
+    esp_vfs_fat_sdmmc_mount_config_t vfs = {
+        .format_if_mount_failed = fs->vfs_config.format_if_mount_failed,
+        .max_files = 12, // Factory media, recordings and diagnostics can be open together.
+        .allocation_unit_size = fs->vfs_config.allocation_unit_size,
+    };
+    sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+    host.slot = sd->slot;
+    host.max_freq_khz = fs->frequency;
+    sdmmc_slot_config_t slot = {
+        .clk = sd->pins.clk, .cmd = sd->pins.cmd, .d0 = sd->pins.d0,
+        .d1 = sd->pins.d1, .d2 = sd->pins.d2, .d3 = sd->pins.d3,
+        .d4 = sd->pins.d4, .d5 = sd->pins.d5, .d6 = sd->pins.d6, .d7 = sd->pins.d7,
+        .cd = sd->pins.cd, .wp = sd->pins.wp,
+        .width = sd->bus_width, .flags = sd->slot_flags,
+    };
+    return esp_vfs_fat_sdmmc_mount(fs->mount_point, &host, &slot, &vfs, &s_card);
 }
 
 static esp_err_t mount_locked(bool probe_existing)
@@ -179,7 +211,7 @@ static esp_err_t mount_locked(bool probe_existing)
     }
 
     s_state = STORAGE_SERVICE_STATE_MOUNTING;
-    const esp_err_t result = bsp_sdcard_mount();
+    const esp_err_t result = mount_card();
     if (result != ESP_OK) {
         s_volume_mounted = false;
         s_state = STORAGE_SERVICE_STATE_ERROR;

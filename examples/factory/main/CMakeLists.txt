@@ -4,6 +4,8 @@ idf_component_register(
         "display_perf_monitor.cpp"
     INCLUDE_DIRS "."
     REQUIRES
+        amoled_display
+        esp_board_manager
         brookesia_app_calculator
         bsp_extra
         ButtonTest

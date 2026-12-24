@@ -10,7 +10,9 @@
 #include <atomic>
 #include <cinttypes>
 
-#include "bsp/esp-bsp.h"
+#include "esp_board_device.h"
+#include "esp_board_periph.h"
+#include "gen_board_device_custom.h"
 #include "driver/i2c_master.h"
 #include "esp_brookesia.hpp"
 #include "esp_event.h"
@@ -28,7 +30,6 @@ namespace {
 
 constexpr char TAG[] = "system_status";
 
-constexpr uint16_t AXP2101_I2C_ADDRESS = 0x34;
 constexpr uint8_t AXP2101_STATUS1_REG = 0x00;
 constexpr uint8_t AXP2101_IC_TYPE_REG = 0x03;
 constexpr uint8_t AXP2101_ADC_CHANNEL_CTRL_REG = 0x30;
@@ -53,7 +54,6 @@ constexpr uint8_t AXP2101_TERMINATION_CURRENT_25MA = 1;
 constexpr uint8_t AXP2101_TARGET_VOLTAGE_MASK = 0x03;
 constexpr uint8_t AXP2101_TARGET_VOLTAGE_4V2 = 3;
 
-constexpr uint32_t AXP2101_I2C_SPEED_HZ = 400000;
 constexpr int I2C_TIMEOUT_MS = 100;
 constexpr uint32_t MONITOR_STOP_TIMEOUT_MS = 4000;
 constexpr unsigned BATTERY_TRANSIENT_ERROR_LIMIT = 3;
@@ -681,19 +681,29 @@ private:
             return ESP_OK;
         }
 
-        const i2c_master_bus_handle_t bus = bsp_i2c_get_handle();
-        if (bus == nullptr) {
-            return ESP_ERR_INVALID_STATE;
+        // Reuse the touch bus. Keep the factory charge masks, 100 ms
+        // transfers and retry policy instead of running a second PMU setup.
+        void *config = nullptr;
+        esp_err_t result = esp_board_device_get_config("axp2101_power_manager", &config);
+        if (result != ESP_OK) {
+            return result;
         }
+        const auto *pmu = static_cast<const dev_custom_axp2101_power_manager_config_t *>(config);
+        void *handle = nullptr;
+        result = esp_board_periph_get_handle(pmu->peripheral_name, &handle);
+        if (result != ESP_OK) {
+            return result;
+        }
+        auto bus = static_cast<i2c_master_bus_handle_t>(handle);
 
         const i2c_device_config_t device_config = {
             .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-            .device_address = AXP2101_I2C_ADDRESS,
-            .scl_speed_hz = AXP2101_I2C_SPEED_HZ,
+            .device_address = static_cast<uint16_t>(pmu->i2c_addr),
+            .scl_speed_hz = static_cast<uint32_t>(pmu->frequency),
             .scl_wait_us = 0,
             .flags = {},
         };
-        esp_err_t result = i2c_master_bus_add_device(bus, &device_config, &_pmu_device);
+        result = i2c_master_bus_add_device(bus, &device_config, &_pmu_device);
         if (result != ESP_OK) {
             _pmu_device = nullptr;
             return result;

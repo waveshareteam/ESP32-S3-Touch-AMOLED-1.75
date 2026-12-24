@@ -59,7 +59,7 @@ private:
     void stopWorker();
     void constrainPosition(int &x, int &y) const;
 
-    qmi8658_dev_t _imu = {};
+    qmi8658_dev_t *_imu = nullptr;
     bool _imu_initialized = false;
 
     std::atomic<TaskHandle_t> _worker_task = nullptr;
@@ -90,7 +90,7 @@ private:
     CalibrationState _displayed_state = CalibrationState::IDLE;
     int _displayed_progress = -1;
 
-    static constexpr gpio_num_t CALIBRATION_BUTTON_GPIO = GPIO_NUM_0;
+    gpio_num_t _calibration_gpio = GPIO_NUM_NC;
     static constexpr int BALL_RADIUS = 22;
     // Match the ball's shadow width so its glow is not clipped at the round edge.
     static constexpr int MOVEMENT_SAFE_MARGIN = 18;

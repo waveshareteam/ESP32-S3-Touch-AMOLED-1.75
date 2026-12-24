@@ -8,8 +8,8 @@
 #include <atomic>
 #include <new>
 
-#include "bsp/esp-bsp.h"
-#include "bsp/touch.h"
+#include "amoled_display.h"
+#include "esp_board_device.h"
 #include "esp_brookesia.hpp"
 #include "esp_check.h"
 #include "esp_err.h"
@@ -51,7 +51,7 @@ constexpr int ROUND_STATUS_BAR_CONTENT_INSET = 126;
 constexpr uint32_t BROOKESIA_LVGL_TASK_STACK_SIZE = 20 * 1024;
 constexpr uint16_t BROOKESIA_LCD_DRAW_BUFFER_HEIGHT = 12;
 constexpr size_t BROOKESIA_LCD_MAX_TRANSFER_SIZE =
-    BSP_LCD_H_RES * BROOKESIA_LCD_DRAW_BUFFER_HEIGHT * BSP_LCD_BITS_PER_PIXEL / 8;
+    AMOLED_WIDTH * BROOKESIA_LCD_DRAW_BUFFER_HEIGHT * AMOLED_BPP / 8;
 
 class BootLoadingUi {
 public:
@@ -405,12 +405,9 @@ lv_display_t *start_brookesia_display()
     // profile. Twelve rows reduce a full 466-line refresh from 47 to 39
     // transfers while keeping the total internal-RAM cost below the previous
     // 10-row/full-frame-max-transfer setup.
-    const bsp_display_config_t panel_config = {
-        .max_transfer_sz = BROOKESIA_LCD_MAX_TRANSFER_SIZE,
-    };
     esp_lcd_panel_handle_t panel = nullptr;
     esp_lcd_panel_io_handle_t panel_io = nullptr;
-    if (bsp_display_new(&panel_config, &panel, &panel_io) != ESP_OK) {
+    if (amoled_panel_init(BROOKESIA_LCD_MAX_TRANSFER_SIZE, &panel, &panel_io) != ESP_OK) {
         return nullptr;
     }
 
@@ -418,8 +415,8 @@ lv_display_t *start_brookesia_display()
         ESP_LV_ADAPTER_DISPLAY_SPI_WITHOUT_PSRAM_DEFAULT_CONFIG(
             panel,
             panel_io,
-            BSP_LCD_H_RES,
-            BSP_LCD_V_RES,
+            AMOLED_WIDTH,
+            AMOLED_HEIGHT,
             ESP_LV_ADAPTER_ROTATE_0
         );
     display_config.profile.buffer_height = BROOKESIA_LCD_DRAW_BUFFER_HEIGHT;
@@ -429,33 +426,16 @@ lv_display_t *start_brookesia_display()
     }
     lv_display_add_event_cb(display, round_display_flush_area, LV_EVENT_INVALIDATE_AREA, nullptr);
 
-    const bsp_display_cfg_t board_config = {
-        .lv_adapter_cfg = adapter_config,
-        .rotation = ESP_LV_ADAPTER_ROTATE_0,
-        .tear_avoid_mode = ESP_LV_ADAPTER_TEAR_AVOID_MODE_NONE,
-        .touch_flags = {
-            .swap_xy = 0,
-            .mirror_x = 1,
-            .mirror_y = 1,
-        },
-    };
-    esp_lcd_touch_handle_t touch = nullptr;
-    if (bsp_touch_new(&board_config, &touch) != ESP_OK) {
+    if (amoled_register_touch(display) != ESP_OK) {
         return nullptr;
     }
-    const esp_lv_adapter_touch_config_t touch_config =
-        ESP_LV_ADAPTER_TOUCH_DEFAULT_CONFIG(display, touch);
-    if (esp_lv_adapter_register_touch(&touch_config) == nullptr) {
-        return nullptr;
-    }
-
-    if (bsp_display_brightness_init() != ESP_OK) {
+    if (amoled_set_brightness(100) != ESP_OK) {
         return nullptr;
     }
     // Match the P4 reference startup sequence: keep the panel dark until the
     // first complete loading frame is ready, avoiding a flash of an empty LVGL
     // screen between panel initialization and UI creation.
-    if (bsp_display_backlight_off() != ESP_OK || esp_lv_adapter_start() != ESP_OK) {
+    if (amoled_set_brightness(0) != ESP_OK || esp_lv_adapter_start() != ESP_OK) {
         return nullptr;
     }
     return display;
@@ -562,7 +542,7 @@ extern "C" void app_main(void)
 
     // Give the SPI display one complete frame before revealing the AMOLED.
     vTaskDelay(pdMS_TO_TICKS(50));
-    const esp_err_t backlight_result = bsp_display_backlight_on();
+    const esp_err_t backlight_result = amoled_set_brightness(100);
     if (backlight_result != ESP_OK) {
         ESP_UTILS_LOGW("Turn display on failed: %s", esp_err_to_name(backlight_result));
     }
@@ -591,7 +571,7 @@ extern "C" void app_main(void)
     }
 
     refresh_boot_loading(boot_loading, "Mounting internal storage...", 34);
-    const esp_err_t storage_result = bsp_spiffs_mount();
+    const esp_err_t storage_result = esp_board_device_init("fs_spiffs");
     if (storage_result != ESP_OK && storage_result != ESP_ERR_INVALID_STATE) {
         ESP_UTILS_LOGW("SPIFFS mount skipped: %s", esp_err_to_name(storage_result));
     }

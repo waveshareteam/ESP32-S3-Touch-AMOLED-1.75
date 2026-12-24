@@ -14,7 +14,6 @@
 #include "driver/i2s_std.h"
 #include "audio_player.h"
 #include "file_iterator.h"
-#include "bsp/esp-bsp.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -46,10 +45,6 @@ extern "C" {
     (BSP_EXTRA_ES7210_PHYSICAL_MIC1_MASK | BSP_EXTRA_ES7210_PHYSICAL_MIC2_MASK)
 #define BSP_EXTRA_ES7210_PHYSICAL_CONNECTED_MIC_MASK   \
     (BSP_EXTRA_ES7210_PHYSICAL_FRONT_MIC_MASK | BSP_EXTRA_ES7210_PHYSICAL_MIC3_MASK)
-
-#define BSP_LCD_BACKLIGHT_BRIGHTNESS_MAX    (95)
-#define BSP_LCD_BACKLIGHT_BRIGHTNESS_MIN    (0)
-#define LCD_LEDC_CH                         (CONFIG_BSP_DISPLAY_BRIGHTNESS_LEDC_CH)
 
 /**
  * @brief Exclusive users of the board's shared ES8311/ES7210 audio bus.

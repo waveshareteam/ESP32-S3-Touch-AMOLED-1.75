@@ -7,6 +7,7 @@ idf_component_register(
     SRCS ${PROJ_SRCS_C} ${PROJ_SRCS_CPP}
     INCLUDE_DIRS ${PROJ_SRC}
     REQUIRES
+        amoled_display
         avi_player
         brookesia_core
         bsp_extra
