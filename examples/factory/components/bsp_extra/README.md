@@ -2,17 +2,16 @@
 
 [简体中文](README_ZH.md)
 
-`bsp_extra` is the firmware-local integration layer above the managed
-ESP32-S3-Touch-AMOLED-1.75 BSP. It provides the common ES8311/ES7210 codec
+`bsp_extra` is the firmware-local integration layer using [amoled_audio](../../../common/amoled_audio/). It provides the common ES8311/ES7210 codec
 session used by MusicPlayer, VideoPlayer, Recorder, SpecAnalyzer, and Xiaozhi,
 plus the file-player adapter required by MusicPlayer.
 
-Keep generally reusable board support in the Waveshare managed BSP. Keep code
+Keep generally reusable board support in the Waveshare board package. Keep code
 here only when it coordinates this Brookesia product's applications or lifecycle.
 
 ## Audio topology
 
-The current managed BSP supplies one shared I2S controller and codec data
+The shared audio adapter supplies one shared I2S controller and codec data
 interface:
 
 - ES8311 playback uses standard stereo I2S.
@@ -22,8 +21,8 @@ interface:
   masks select ES7210 inputs for gain control. They are different namespaces
   and must not be interchanged.
 
-`bsp_extra_codec_init()` initializes the BSP-owned mixed standard-I2S TX and
-TDM RX path, obtains the BSP-owned speaker and microphone codec handles, and
+`bsp_extra_codec_init()` initializes the adapter-owned mixed standard-I2S TX and
+TDM RX path, obtains the adapter-owned speaker and microphone codec handles, and
 opens the default 16 kHz, 16-bit stereo playback format. The two format helpers
 then provide the supported operating modes:
 
@@ -39,10 +38,9 @@ count. The current codec API is synchronous, so the adapter's `timeout_ms`
 argument is accepted for callback compatibility but is not independently
 enforced here.
 
-## Current BSP pin mapping
+## Audio pin mapping
 
-The values below come from the resolved managed BSP and are consumed through
-BSP macros; do not duplicate them as new literals in applications.
+The audio adapter reads these settings from the generated [board configuration](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_amoled_1_75).
 
 | Signal | GPIO |
 | --- | ---: |

@@ -15,6 +15,8 @@ LVGL 9 启动器提供 [13 个应用](APPLICATIONS_ZH.md)，可体验触控、�
 恢复演示请使用[实测出厂镜像](../../firmware/README_ZH.md)。源码以 ESP-IDF v6.1.1 为构建目标，与[示例 03](../esp-idf/03_esp-brookesia/README_ZH.md) 共用 Brookesia 核心和 SquareLine 应用。
 
 ```bash
+python -m pip install --upgrade esp-bmgr-assist
+idf.py bmgr -b esp32_s3_touch_amoled_1_75
 idf.py set-target esp32s3 build
 ```
 

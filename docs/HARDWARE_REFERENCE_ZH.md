@@ -2,7 +2,7 @@
 
 [English](HARDWARE_REFERENCE.md)
 
-本文说明本仓库所使用的板级连接。以下定义已经与仓库内原理图及当前维护的 ESP-IDF BSP 交叉核对，并非从其他产品复制。若后续硬件版本存在差异，应以对应版本的原理图为最终依据。
+本页列出 ESP32-S3-Touch-AMOLED-1.75 的现有软件配置。ESP-IDF 使用非 C 版板卡定义，Arduino 保留随附的板级配置。
 
 ## 板卡型号
 
@@ -28,7 +28,7 @@
 | 音频输出 | ES8311 + NS4150B | I2S DAC/Codec、功放控制及 MX1.25 2Pin 扬声器接口 |
 | 音频输入 | ES7210 | 四通道音频 ADC，连接两个板载麦克风及一路播放参考信号 |
 | I/O 扩展 | TCA9554 | 为多个板载器件提供 Codec 控制以及中断/复位转接 |
-| 存储 | TF/microSD 卡槽 | 原生 SDMMC 接线；仓库 BSP 以 1-bit 模式挂载 |
+| 存储 | TF/microSD 卡槽 | 原生 SDMMC 接线；出厂固件以 1-bit 模式挂载 |
 | USB | USB Type-C | ESP32-S3 原生 USB，用于烧录及串口/JTAG 工作流 |
 | 扩展 | 2.54 mm 8Pin 排针 | VBUS、GND、3V3、UART0 及 3 个 GPIO |
 | GNSS（仅 `-G`） | LC76G | GNSS 模块、天线接口/天线、I2C、可选 UART 连接及经扩展器控制的复位 |
@@ -55,7 +55,7 @@
 | 13 | `LCD_TE` | CO5300 撕裂效应信号 | 输入 MCU 的显示同步信号。 |
 | 14 | `I2C_SCL` | 板载共用 I2C 时钟 | 由下方 I2C 表中的所有器件共用。 |
 | 15 | `I2C_SDA` | 板载共用 I2C 数据 | 由下方 I2C 表中的所有器件共用。 |
-| 16 | `GPIO16` | 扩展排针 Pin 8 | 通用 3.3 V GPIO；当前维护的 BSP **未**将其用作音频 MCLK。 |
+| 16 | `GPIO16` | 扩展排针 Pin 8 | 通用 3.3 V GPIO；ESP-IDF 板级适配层 **未**将其用作音频 MCLK。 |
 | 17 | `GPIO17` | 扩展排针 Pin 6 | 标准版/`-B` 可作通用 GPIO；`-G` 版可能作为 MCU TX 连接 LC76G RX。 |
 | 18 | `GPIO18` | 扩展排针 Pin 7 | 标准版/`-B` 可作通用 GPIO；`-G` 版可能作为 MCU RX 连接 LC76G TX。 |
 | 19 | `USB_D-` | USB Type-C D- | 使用原生 USB 时应保留。 |
@@ -64,12 +64,12 @@
 | 38 | `LCD_PCLK` | CO5300 QSPI 时钟 | 显示总线。 |
 | 39 | `LCD_RST` | CO5300 复位 | 显示复位，与触摸复位相互独立。 |
 | 40 | `TP_RST` | CST9217 复位 | 触摸复位，与显示复位相互独立。 |
-| 41 | `SD_D3/CS` / `SDCS` | TF 卡 D3/CS | PCB 已连接；当前 BSP 的 1-bit SDMMC 挂载未使用此线。 |
-| 42 | `I2S_MCLK` | ES8311 与 ES7210 主时钟 | 当前维护 BSP 使用的音频主时钟。 |
+| 41 | `SD_D3/CS` / `SDCS` | TF 卡 D3/CS | PCB 已连接；出厂工程的单线 SDMMC 挂载未使用此线。 |
+| 42 | `I2S_MCLK` | ES8311 与 ES7210 主时钟 | ESP-IDF 板级适配层使用的音频主时钟。 |
 | 43 | `U0TXD` | 扩展排针 Pin 5 | ESP32-S3 的 UART0 发送；也可能承载控制台输出。 |
 | 44 | `U0RXD` | 扩展排针 Pin 4 | ESP32-S3 的 UART0 接收。 |
 | 45 | `I2S_LRCK` / `I2S_WS` | ES8311 与 ES7210 字选择时钟 | 共用音频帧时钟。 |
-| 46 | `PA_CTRL` | NS4150B 功放控制电路 | 由 BSP 音频路径控制；请使用 BSP API，不要自行假定电气有效电平。 |
+| 46 | `PA_CTRL` | NS4150B 功放控制电路 | 音频适配层根据板包的有效电平配置控制功放。 |
 
 ## 共用 I2C 总线
 
@@ -89,7 +89,7 @@
 部分 ESP 音频 Codec 头文件会以 8-bit 形式表示同一地址：ES8311 为 `0x30`，ES7210 为
 `0x80`。对于要求 7-bit 地址的 API，不要传入这些 8-bit 常量，应分别使用 `0x18` 与 `0x40`。
 
-共用总线只应初始化一次，并传递或复用其句柄。当前维护的 BSP 默认使用 400 kHz I2C 时钟，而独立的 LC76G Arduino 示例使用 100 kHz；`-G` 版本应用应选择所有已启用器件均支持的总线速率。
+触摸与电源管理使用 400 kHz，音频编解码器使用 100 kHz。-G 版的 Arduino LC76G 示例使用 100 kHz。
 
 ## TCA9554 扩展器分配
 
@@ -113,26 +113,26 @@
 | LRCK/WS | 45 | 输出 | ES8311 与 ES7210 共用 |
 | 播放数据 | 8 | 输出 | ES8311 DSDIN |
 | 采集数据 | 10 | 输入 | ES7210 SDOUT1/TDMOUT |
-| PA 控制 | 46 | 控制 | 板上功放控制电路，由 BSP 管理 |
+| PA 控制 | 46 | 控制 | 板上功放控制电路，由板级适配层管理 |
 
-当前维护的 BSP 支持在同一组物理时钟上，以标准 I2S 驱动 ES8311 播放，并以四时隙 TDM 从 ES7210 采集。其语音配置为 24 kHz、16-bit、标准 I2S 双声道 TX，加四时隙 TDM RX，MCLK 倍频为 ×256。ES7210 物理输入连接如下：
+ESP-IDF 出厂音频配置支持在同一组物理时钟上，以标准 I2S 驱动 ES8311 播放，并以四时隙 TDM 从 ES7210 采集。其语音配置为 24 kHz、16-bit、标准 I2S 双声道 TX，加四时隙 TDM RX，MCLK 倍频为 ×256。ES7210 物理输入连接如下：
 
 - MIC1 与 MIC2：两个板载前置麦克风。
 - MIC3：来自 ES8311 的模拟播放参考信号，供软件进行回声处理。
 - MIC4：未连接。
 
-BSP 的四个接收时隙顺序为 MIC1、MIC3（参考）、MIC2、MIC4。请使用 BSP 定义的通道掩码，不要假定物理麦克风编号与串行时隙编号相同。
+板级适配层的四个接收时隙顺序为 MIC1、MIC3（参考）、MIC2、MIC4。请使用板级适配层定义的通道掩码，不要假定物理麦克风编号与串行时隙编号相同。
 
 ## TF 卡 / SDMMC
 
-| SD 信号 | GPIO | 当前 BSP 用法 |
+| SD 信号 | GPIO | 当前板级适配层用法 |
 | --- | ---: | --- |
 | CMD | 1 | 1-bit SDMMC 命令 |
 | CLK | 2 | 1-bit SDMMC 时钟 |
 | D0 | 3 | 1-bit SDMMC 数据 |
 | D3/CS（`SDCS`） | 41 | PCB 已连接，但当前 1-bit SDMMC 挂载未选用 |
 
-BSP 将 D1 至 D7 配置为未连接，也未声明卡检测或写保护 GPIO。TF 卡挂载期间不要复用 GPIO1、GPIO2 或 GPIO3。GPIO41 是卡的 D3/CS 信号，并非机械卡检测输入。
+板级适配层将 D1 至 D7 配置为未连接，也未声明卡检测或写保护 GPIO。TF 卡挂载期间不要复用 GPIO1、GPIO2 或 GPIO3。GPIO41 是卡的 D3/CS 信号，并非机械卡检测输入。
 
 ## 8Pin 扩展排针
 
@@ -164,16 +164,16 @@ BSP 将 D1 至 D7 配置为未连接，也未声明卡检测或写保护 GPIO。
 1. 添加外部外设前，应先保留所有板载功能已占用的 GPIO。扩展排针上的引脚仍可能与控制台或 GNSS 功能共用。
 2. 在 `-G` 版本上复用 GPIO17/GPIO18 前，应确认实际装配的 UART 连接，并通过 TCA9554 P7 协调 LC76G 复位。
 3. 应复用现有 I2C 控制器，而不是在 GPIO14/GPIO15 上安装多个独立驱动；新增器件还需检查地址冲突。
-4. 音频 MCLK 使用 GPIO42。GPIO16 在当前维护 BSP 与板卡原理图中是扩展 GPIO。
-5. ES8311、ES7210、功放控制路径及共用时钟应交由 BSP 管理。直接切换 GPIO46 可能与 Codec 生命周期管理冲突。
+4. 音频 MCLK 使用 GPIO42。GPIO16 保留作扩展 GPIO。
+5. ES8311、ES7210、功放控制路径及共用时钟应交由板级适配层管理。直接切换 GPIO46 可能与 Codec 生命周期管理冲突。
 6. GPIO0 是启动配置脚，GPIO43/GPIO44 可能用于 UART0；外部电路不能妨碍启动或固件恢复。
 7. 从外部电源驱动 VBUS 或 3V3 前，必须评估倒灌、稳压以及 AXP2101 电源路径。
 
 ## 参考资料
 
 - [仓库原理图](../hardware/schematic/ESP32-S3-Touch-AMOLED-1.75-schematic.pdf)
-- [当前维护的 ESP-IDF BSP 引脚定义](../examples/factory/components/waveshare__esp32_s3_touch_amoled_1_75/include/bsp/esp32_s3_touch_amoled_1_75.h)
-- [当前维护的 ESP-IDF BSP 实现](../examples/factory/components/waveshare__esp32_s3_touch_amoled_1_75/esp32_s3_touch_amoled_1_75.c)
+- [Waveshare esp32_s3_touch_amoled_1_75](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_amoled_1_75)
+- [ESP-IDF 共享适配层](../examples/common/)
 - [AXP2101 ESP-IDF 示例](../examples/esp-idf/01_AXP2101)
 - [LC76G I2C Arduino 示例](../examples/arduino/examples/09_LC76G_I2C/09_LC76G_I2C.ino)
 - [Waveshare 官方文档](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75)

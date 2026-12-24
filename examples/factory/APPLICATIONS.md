@@ -12,7 +12,7 @@ This project ports the reusable application layer from the
 ESP32-P4-WIFI6-Touch-LCD-4B Brookesia firmware to the
 ESP32-S3-Touch-AMOLED-1.75.
 
-The firmware deliberately uses the target board's native BSP for the 466 x 466
+The firmware deliberately uses the [esp32_s3_touch_amoled_1_75 definition](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_amoled_1_75) for the 466 x 466
 CO5300 QSPI AMOLED, CST9217 touch controller, ES8311/ES7210 audio devices, and
 native ESP32-S3 Wi-Fi. P4-only MIPI DSI, PPA, ESP-Hosted/C6, camera, Ethernet,
 relay, and RS485 code is not included.

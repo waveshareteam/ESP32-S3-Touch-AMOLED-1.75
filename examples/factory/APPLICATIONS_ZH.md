@@ -10,7 +10,7 @@
 本项目将 ESP32-P4-WIFI6-Touch-LCD-4B Brookesia 固件中可复用的应用层
 移植到 ESP32-S3-Touch-AMOLED-1.75。
 
-本固件专门使用目标板原生 BSP，以驱动 466 x 466 CO5300 QSPI AMOLED、
+本固件专门使用[esp32_s3_touch_amoled_1_75 板卡定义](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_amoled_1_75)，以驱动 466 x 466 CO5300 QSPI AMOLED、
 CST9217 触摸控制器、ES8311/ES7210 音频器件以及 ESP32-S3 原生 Wi-Fi。
 项目不包含仅适用于 P4 的 MIPI DSI、PPA、ESP-Hosted/C6、摄像头、以太网、
 继电器和 RS485 代码。

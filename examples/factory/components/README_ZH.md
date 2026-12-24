@@ -52,12 +52,11 @@ Brookesia 核心与 SquareLine 演示通过工程 `CMakeLists.txt` 中的
 覆盖层的清单、源码、wrapper README 和使用组件中的 `override_path` 必须保持同步。
 在本地行为已经由上游修复或确认不再需要之前，不得悄悄改回组件注册表下载版本。
 
-## 托管 BSP 与第三方代码
+## 板卡定义与第三方代码
 
-`waveshare__esp32_s3_touch_amoled_1_75/` 是当前源码快照解析得到的 Waveshare
-托管 BSP。它的组件清单和上游 README 属于托管组件维护边界。本固件专用的开发板
-行为应放在 `bsp_extra/` 中；如果某项能力可供多个产品复用，则应在 Waveshare
-公共组件仓库中维护。
+[非 C 版 1.75 板卡定义](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_amoled_1_75)提供显示、触摸、总线和设备参数。
+出厂固件按需初始化各设备。与示例共用的[显示和音频适配](../../common/)保留出厂应用的
+12 行内部缓冲和四时隙录音，`bsp_extra` 负责音频会话与播放。
 
 嵌套在上游组件或明确 `third_party/` 目录中的代码，应保留其上游许可证、署名、
 README 和命名。产品文档可以链接这些资料，但不应把它们改写成仿佛由本固件工程

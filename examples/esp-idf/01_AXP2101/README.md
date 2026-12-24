@@ -15,6 +15,8 @@ ESP32-S3-Touch-AMOLED-1.75 development board. Connect a compatible battery to te
 Activate ESP-IDF v6.1.1 and run the following in this directory.
 
 ```bash
+python -m pip install --upgrade esp-bmgr-assist
+idf.py bmgr -b esp32_s3_touch_amoled_1_75
 idf.py set-target esp32s3 build flash monitor
 ```
 

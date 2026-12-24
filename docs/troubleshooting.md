@@ -52,7 +52,7 @@ with only an application binary present.
 4. For source builds, confirm the documented ESP-IDF version, the project's `sdkconfig.defaults`, and
    its partition table. ESP-IDF automatically loads `sdkconfig.defaults.esp32s3` for the Brookesia example.
 
-Do not replace individual Brookesia, LVGL, BSP, or audio components with copies from another board.
+Do not replace individual Brookesia, LVGL, board adapter, or audio components with copies from another board.
 Display locks, task stacks, audio ownership, and memory configuration are board/project-specific.
 
 ## Blank, White, Partially Updated, or Corrupted Display
@@ -60,7 +60,7 @@ Display locks, task stacks, audio ownership, and memory configuration are board/
 - Confirm the firmware targets the 466 × 466 CO5300 QSPI AMOLED on this exact board.
 - Reset once after flashing and use a stable USB power source.
 - Flash the entire combined image instead of only the application binary.
-- Do not mix display initialization, LVGL configuration, cache/flush callbacks, or BSP files from a
+- Do not mix display initialization, LVGL configuration, cache/flush callbacks, or board adapter files from a
   different display or framework build.
 - Compare with `02_lvgl_demo_v9`. If that example is correct but Brookesia is not, record which boot
   stage or application first introduces stale/blank regions.
@@ -143,7 +143,7 @@ all reports.
   external speaker is connected correctly.
 - Close VideoPlayer and AIChats before retesting. Only one application may own the shared speaker
   path at a time.
-- The board playback path uses ES8311 and the PA-enable signal on GPIO46. The BSP audio service should
+- The board playback path uses ES8311 and the PA-enable signal on GPIO46. The board adapter audio service should
   configure both; do not permanently force the PA on or bypass its ownership/lifecycle handling.
 - Compare with Arduino `08_ES8311`. If that example works, preserve its board-specific I2S/codec path
   when diagnosing the factory application.

@@ -2,7 +2,7 @@
 
 [简体中文](HARDWARE_REFERENCE_ZH.md)
 
-This reference describes the board-level connections used by this repository. The assignments below were cross-checked against the repository schematic and the maintained ESP-IDF BSP; they are not copied from another product. If a later hardware revision differs, the schematic for that revision is the final authority.
+These connections describe the ESP32-S3-Touch-AMOLED-1.75 software configuration. ESP-IDF uses the non-C board definition. Arduino keeps its bundled board configuration.
 
 ## Board variants
 
@@ -28,7 +28,7 @@ The base display, touch, power, audio, storage, IMU, RTC, and expansion connecti
 | Audio output | ES8311 + NS4150B | I2S DAC/codec, power amplifier control, and MX1.25 2-pin speaker connector |
 | Audio input | ES7210 | Four-channel audio ADC connected to two onboard microphones and a playback-reference path |
 | I/O expansion | TCA9554 | Provides codec control and interrupt/reset routing for several onboard devices |
-| Storage | TF/microSD slot | Native SDMMC wiring; the repository BSP mounts it in 1-bit mode |
+| Storage | TF/microSD slot | Native SDMMC wiring; factory firmware uses one data line |
 | USB | USB Type-C | ESP32-S3 native USB for flashing and serial/JTAG workflows |
 | Expansion | 2.54 mm 8-pin header | VBUS, GND, 3V3, UART0, and three GPIOs |
 | GNSS (`-G` only) | LC76G | GNSS module, antenna connector/antenna, I2C, optional UART routing, and expander-controlled reset |
@@ -55,7 +55,7 @@ The table lists every numbered ESP32-S3 GPIO routed to a named board signal or t
 | 13 | `LCD_TE` | CO5300 tearing-effect signal | Display synchronization input to the MCU. |
 | 14 | `I2C_SCL` | Shared onboard I2C clock | Used by all devices in the I2C table below. |
 | 15 | `I2C_SDA` | Shared onboard I2C data | Used by all devices in the I2C table below. |
-| 16 | `GPIO16` | Expansion header pin 8 | General 3.3 V GPIO; the maintained BSP does **not** use it as audio MCLK. |
+| 16 | `GPIO16` | Expansion header pin 8 | General 3.3 V GPIO; the audio clock uses GPIO42. |
 | 17 | `GPIO17` | Expansion header pin 6 | General GPIO on standard/`-B`; may be routed as MCU TX to LC76G RX on `-G`. |
 | 18 | `GPIO18` | Expansion header pin 7 | General GPIO on standard/`-B`; may be routed as MCU RX from LC76G TX on `-G`. |
 | 19 | `USB_D-` | USB Type-C D- | Reserved when native USB is in use. |
@@ -64,12 +64,12 @@ The table lists every numbered ESP32-S3 GPIO routed to a named board signal or t
 | 38 | `LCD_PCLK` | CO5300 QSPI clock | Display bus. |
 | 39 | `LCD_RST` | CO5300 reset | Display reset; separate from touch reset. |
 | 40 | `TP_RST` | CST9217 reset | Touch reset; separate from display reset. |
-| 41 | `SD_D3/CS` / `SDCS` | TF card D3/CS | Wired on the PCB; the current BSP 1-bit SDMMC mount does not use this line. |
-| 42 | `I2S_MCLK` | ES8311 and ES7210 master clock | Audio master clock used by the maintained BSP. |
+| 41 | `SD_D3/CS` / `SDCS` | TF card D3/CS | Wired on the PCB; unused in one-bit SDMMC mode. |
+| 42 | `I2S_MCLK` | ES8311 and ES7210 master clock | Shared audio master clock. |
 | 43 | `U0TXD` | Expansion header pin 5 | UART0 transmit from the ESP32-S3; may also carry console output. |
 | 44 | `U0RXD` | Expansion header pin 4 | UART0 receive into the ESP32-S3. |
 | 45 | `I2S_LRCK` / `I2S_WS` | ES8311 and ES7210 word-select clock | Shared audio frame clock. |
-| 46 | `PA_CTRL` | NS4150B amplifier control circuit | Controlled by the BSP audio path; use the BSP API instead of assuming an electrical active level. |
+| 46 | `PA_CTRL` | NS4150B amplifier control circuit | The audio adapter takes the active level from the board definition. |
 
 ## Shared I2C bus
 
@@ -90,7 +90,7 @@ Some ESP audio-codec headers express the same codec addresses in 8-bit form: `0x
 `0x80` for ES7210. Do not pass those 8-bit constants to an API that expects the 7-bit addresses
 `0x18` and `0x40`.
 
-Initialize the shared bus once and pass or reuse its handle. The maintained BSP defaults to a 400 kHz I2C clock, while the standalone LC76G Arduino example uses 100 kHz; applications using the `-G` variant should choose a bus speed supported by every active device.
+Touch and power management use 400 kHz, while the audio codecs use 100 kHz. The Arduino LC76G sketch for the -G variant uses 100 kHz.
 
 ## TCA9554 expander assignment
 
@@ -114,26 +114,26 @@ Initialize the shared bus once and pass or reuse its handle. The maintained BSP 
 | LRCK/WS | 45 | Output | Shared by ES8311 and ES7210 |
 | Playback data | 8 | Output | ES8311 DSDIN |
 | Capture data | 10 | Input | ES7210 SDOUT1/TDMOUT |
-| PA control | 46 | Control | Board amplifier-control circuit; managed by the BSP |
+| PA control | 46 | Control | Board amplifier-control circuit; managed by the board adapter |
 
-The maintained BSP supports ES8311 playback over standard I2S and ES7210 capture over four-slot TDM on the same physical clocks. Its voice profile is 24 kHz, 16-bit, stereo standard-I2S TX plus four-slot TDM RX with MCLK ×256. The ES7210 physical inputs are wired as follows:
+The factory application uses ES8311 playback over standard I2S and ES7210 capture over four-slot TDM on the same physical clocks. Its voice profile is 24 kHz, 16-bit, stereo standard-I2S TX plus four-slot TDM RX with MCLK ×256. The ES7210 physical inputs are wired as follows:
 
 - MIC1 and MIC2: the two onboard front microphones.
 - MIC3: the ES8311 analog playback reference used by echo-processing software.
 - MIC4: not connected.
 
-The BSP serializes the four receive slots in the order MIC1, MIC3 (reference), MIC2, MIC4. Use the BSP channel masks rather than assuming that physical microphone numbering equals serialized slot numbering.
+The board adapter serializes the four receive slots in the order MIC1, MIC3 (reference), MIC2, MIC4. Use the board adapter channel masks rather than assuming that physical microphone numbering equals serialized slot numbering.
 
 ## TF card / SDMMC
 
-| SD signal | GPIO | Current BSP use |
+| SD signal | GPIO | Current board adapter use |
 | --- | ---: | --- |
 | CMD | 1 | 1-bit SDMMC command |
 | CLK | 2 | 1-bit SDMMC clock |
 | D0 | 3 | 1-bit SDMMC data |
 | D3/CS (`SDCS`) | 41 | Wired, but not selected by the current 1-bit SDMMC mount |
 
-The BSP configures D1 through D7 as not connected and does not declare a card-detect or write-protect GPIO. Do not repurpose GPIO1, GPIO2, or GPIO3 while the card is mounted. GPIO41 is the card's D3/CS signal, not a mechanical card-detect input.
+The board adapter configures D1 through D7 as not connected and does not declare a card-detect or write-protect GPIO. Do not repurpose GPIO1, GPIO2, or GPIO3 while the card is mounted. GPIO41 is the card's D3/CS signal, not a mechanical card-detect input.
 
 ## 8-pin expansion header
 
@@ -165,16 +165,16 @@ All GPIO signals use 3.3 V logic and are not 5 V tolerant. VBUS is a power rail,
 1. Reserve every onboard-assigned GPIO before adding external peripherals. Pins shown on the expansion header may still be shared with console or GNSS functions.
 2. On the `-G` version, confirm the fitted UART routing before using GPIO17/GPIO18 for another purpose, and coordinate LC76G reset through TCA9554 P7.
 3. Share the existing I2C controller instead of installing multiple independent drivers on GPIO14/GPIO15. Check new peripherals for address conflicts.
-4. Use GPIO42 for audio MCLK. GPIO16 is an expansion GPIO in the maintained BSP and board schematic.
-5. Let the BSP manage ES8311, ES7210, the amplifier-control path, and their shared clocks. Directly toggling GPIO46 can conflict with codec lifecycle handling.
+4. Use GPIO42 for audio MCLK. GPIO16 is available for expansion.
+5. Let the board adapter manage ES8311, ES7210, the amplifier-control path, and their shared clocks. Directly toggling GPIO46 can conflict with codec lifecycle handling.
 6. GPIO0 is a boot strap, and GPIO43/GPIO44 may be used for UART0. External circuits must not prevent boot or firmware recovery.
 7. Do not drive VBUS or 3V3 from an external supply without accounting for backfeeding, regulation, and the AXP2101 power path.
 
 ## References
 
 - [Repository schematic](../hardware/schematic/ESP32-S3-Touch-AMOLED-1.75-schematic.pdf)
-- [Maintained ESP-IDF BSP pin definitions](../examples/factory/components/waveshare__esp32_s3_touch_amoled_1_75/include/bsp/esp32_s3_touch_amoled_1_75.h)
-- [Maintained ESP-IDF BSP implementation](../examples/factory/components/waveshare__esp32_s3_touch_amoled_1_75/esp32_s3_touch_amoled_1_75.c)
+- [Waveshare esp32_s3_touch_amoled_1_75](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_amoled_1_75)
+- [Shared ESP-IDF adapters](../examples/common/)
 - [AXP2101 ESP-IDF example](../examples/esp-idf/01_AXP2101)
 - [LC76G I2C Arduino example](../examples/arduino/examples/09_LC76G_I2C/09_LC76G_I2C.ino)
 - [Official Waveshare documentation](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75)

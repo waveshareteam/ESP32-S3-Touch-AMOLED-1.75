@@ -48,7 +48,7 @@ python -m esptool --chip esp32s3 --port PORT erase_flash
 4. 对于源码构建，确认使用文档规定的 ESP-IDF 版本、工程自带的 `sdkconfig.defaults` 和分区表。
    ESP-IDF 构建 Brookesia 示例时会自动读取 `sdkconfig.defaults.esp32s3`。
 
-不要用其他开发板的副本单独替换 Brookesia、LVGL、BSP 或音频组件。显示锁、任务栈、音频所有权和
+不要用其他开发板的副本单独替换 Brookesia、LVGL、板级适配或音频组件。显示锁、任务栈、音频所有权和
 内存配置都与具体开发板和工程有关。
 
 ## 空白、白屏、局部刷新或显示损坏
@@ -56,7 +56,7 @@ python -m esptool --chip esp32s3 --port PORT erase_flash
 - 确认固件面向本开发板的 466 × 466 CO5300 QSPI AMOLED。
 - 烧录后复位一次，并使用稳定的 USB 电源。
 - 烧录完整合并镜像，不要只烧录应用程序二进制文件。
-- 不要混用其他显示屏或框架构建中的显示初始化、LVGL 配置、Cache/Flush 回调或 BSP 文件。
+- 不要混用其他显示屏或框架构建中的显示初始化、LVGL 配置、Cache/Flush 回调或板级适配文件。
 - 使用 `02_lvgl_demo_v9` 对比。如果该示例正常而 Brookesia 异常，请记录是哪个启动阶段或应用首次
   出现陈旧/空白区域。
 - 如果只有触摸区域发生刷新，或者旧像素残留，请拍摄一张完整圆屏照片，并记录第一条相关显示/LVGL
@@ -124,7 +124,7 @@ python -m esptool --chip esp32s3 --port PORT erase_flash
   文件内容。
 - 确认播放器已经列出文件、播放/暂停状态会变化、音量大于零，并且外接扬声器连接正确。
 - 重新测试前关闭 VideoPlayer 和 AIChats。同一时间只能有一个应用拥有共享扬声器通路。
-- 开发板播放通路使用 ES8311，PA 使能信号位于 GPIO46。BSP 音频服务应同时配置两者；不要永久
+- 开发板播放通路使用 ES8311，PA 使能信号位于 GPIO46。音频适配层应同时配置两者；不要永久
   强制打开 PA，也不要绕过其所有权/生命周期管理。
 - 使用 Arduino `08_ES8311` 对比。如果该示例正常，排查工厂应用时应保留其开发板专用 I2S/Codec
   通路。

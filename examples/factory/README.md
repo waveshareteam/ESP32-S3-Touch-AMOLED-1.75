@@ -15,6 +15,8 @@ Use the ESP32-S3-Touch-AMOLED-1.75 with a speaker for playback and a FAT/FAT32 m
 To restore the demo, use the [tested factory image](../../firmware/README.md). The source targets ESP-IDF v6.1.1 and shares the Brookesia core and SquareLine app with [example 03](../esp-idf/03_esp-brookesia/).
 
 ```bash
+python -m pip install --upgrade esp-bmgr-assist
+idf.py bmgr -b esp32_s3_touch_amoled_1_75
 idf.py set-target esp32s3 build
 ```
 

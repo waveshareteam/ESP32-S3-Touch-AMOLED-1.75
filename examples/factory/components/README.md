@@ -56,13 +56,11 @@ source, wrapper README, and the consuming component's `override_path` in sync.
 Do not silently replace an override with a registry download until its local
 behavior has been verified upstream or is no longer required.
 
-## Managed BSP and third-party code
+## Board definition and third-party code
 
-`waveshare__esp32_s3_touch_amoled_1_75/` is the resolved Waveshare managed BSP
-used by this source snapshot. Its manifest and upstream README belong to the
-managed component boundary. Board-specific behavior required only by this
-firmware belongs in `bsp_extra/`, or in the shared Waveshare component
-repository when it is generally reusable.
+The [non-C 1.75 board definition](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_amoled_1_75) supplies the display, touch, bus and device settings.
+The factory project starts devices on demand. The [shared display and audio adapters](../../common/)
+preserve its 12-row internal buffer and four-slot recording. `bsp_extra` manages audio sessions and playback.
 
 Code nested under an upstream component or an explicit `third_party/`
 directory retains its upstream license, attribution, README, and naming.

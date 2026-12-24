@@ -33,7 +33,7 @@ The standard board (31261) and enclosed -B version (31262) share the same exampl
 | Motion and time | QMI8658 six-axis IMU, PCF85063 RTC |
 | Audio | ES7210 dual microphones, ES8311 speaker output |
 | Power and storage | AXP2101, microSD over one-bit SDMMC |
-| Board support | [Waveshare BSP](https://components.espressif.com/components/waveshare/esp32_s3_touch_amoled_1_75) and project-specific Brookesia components |
+| Board support | [waveshare/waveshare_boards 0.4.1](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_amoled_1_75), select `esp32_s3_touch_amoled_1_75` (non-C) |
 
 ## 📦 Quick Start
 

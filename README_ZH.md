@@ -33,7 +33,7 @@
 | 运动与时钟 | QMI8658 六轴惯性传感器、PCF85063 实时时钟 |
 | 音频 | ES7210 双麦克风输入、ES8311 扬声器输出 |
 | 电源与存储卡 | AXP2101、单线 SDMMC 接口的 microSD 卡 |
-| 板级支持 | [微雪 BSP](https://components.espressif.com/components/waveshare/esp32_s3_touch_amoled_1_75) 和 Brookesia 工程自带组件 |
+| 板级支持 | [waveshare/waveshare_boards 0.4.1](https://github.com/waveshareteam/waveshare_boards/tree/v0.4.1/boards/esp32_s3_touch_amoled_1_75)，选择非 C 版 `esp32_s3_touch_amoled_1_75` |
 
 ## 📦 快速开始
 
